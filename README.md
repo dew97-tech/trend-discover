@@ -1,42 +1,79 @@
 # Trend Discover
 
-A local-first trend intelligence tool for software engineers, with a LinkedIn publishing workflow built in.
+Engineering trend intelligence and a writing workspace. It finds under-covered topics, scores them, and drafts posts you can publish anywhere.
 
-Trend Discover watches the places engineers actually read, groups the stories into trends, scores each trend for how interesting and useful it is, and helps you turn the best ones into posts. Everything runs on your machine: the API, the database and the AI calls.
+Trend Discover collects engineering stories from the sources developers actually read, groups them into trends, and scores each one for novelty, practical value and overexposure. The best trends become researched drafts with a quality score. It runs entirely on your machine: the API, the database and the AI calls.
 
-## The goal
+## Why it exists
 
-Most trend feeds rank by popularity, so you mostly see what is already everywhere. Trend Discover ranks for practical value and originality first, and treats overexposure as a penalty. The result is a short daily list of topics worth discussing while they are still fresh.
+Most trend feeds rank by popularity, so you mostly see what is already everywhere. Trend Discover ranks practical value and originality first, and treats overexposure as a penalty. The result is a short daily list of topics worth discussing while they are still fresh.
 
-## What it does
+## What you can use it for
 
-- **Collect** - Hacker News, GitHub, Lobste.rs, Dev.to, engineering RSS feeds and six YouTube channels, refreshed on a schedule with duplicate protection.
-- **Group** - related mentions are clustered into trends, with word-boundary technology matching.
-- **Score** - freshness, buzz, topic match, practical value, focus, originality and overexposure, with weights you can tune in Settings.
-- **Draft** - AI-researched LinkedIn posts in multiple styles, voices and angles, always grounded in the sources behind the trend.
-- **Check** - a quality gate scores every draft, and "Suggest improvement" lets you describe a correction and get a targeted revision.
-- **Publish** - copy-ready post text, hashtags, a LinkedIn-style preview and shareable code cards exported at 1200x1200.
+- **Engineering radar** - follow what is moving across your stack without opening six sites.
+- **Team digest** - share the daily pick or the exported Markdown and text files as an internal update.
+- **Content pipeline** - start LinkedIn posts, newsletter items or blog drafts from a researched trend.
+- **Tool research** - compare momentum, novelty and source coverage before you invest time.
+- **Focus tracking** - watch chosen technologies and catch small stories before they saturate.
 
-## The workspace
+## Features
+
+**Find**
+
+- **Collect** - Hacker News, GitHub, Lobste.rs, Dev.to, engineering RSS feeds and six YouTube channels in one queue.
+- **Cluster** - related mentions merge into one trend with word-boundary technology matching.
+- **Score** - seven signals, including an overexposure penalty. Weights are editable.
+- **Focus** - a soft boost for your focus topics, never a hard filter.
+- **Review** - mark trends Draft, Ready or Posted so automation leaves them alone.
+
+**Write**
+
+- **Draft** - 17 formats and 4 voices, plus a custom angle per post.
+- **Ground** - each draft is researched from the trend's own sources.
+- **Quality gate** - a six-dimension score with issues listed before you publish.
+- **Revise** - describe a correction; get a targeted hook or body revision to apply or discard.
+- **Preview** - LinkedIn-style reading view with the see-more fold and a raw text toggle.
+- **Visuals** - syntax-highlighted code cards exported at 2x, plus AI image prompt drafting.
+
+**Operate**
+
+- **Pipeline** - one daily run: collect, cluster, score, clean up and write the nightly post.
+- **On demand** - run any stage manually from the CLI or the Automation screen.
+- **Monitor** - every run with duration, failures and per-run logs.
+- **Models** - auto-discovers the fastest working AI models and falls back on failure.
+- **Settings** - weights, usage limits and source toggles, applied without a redeploy.
+
+## Inside the app
 
 | Page | What it is for |
 |---|---|
-| Overview | Today's generated post, key metrics, recommended topics and the publishing queue. |
-| Trends | Every trend with its score breakdown, filters and manual review status. |
-| Studio | Posts grouped by trend, with variants per style, voice and angle. |
-| Library | Search and manage every post by status. |
-| Automation | Pipeline runs with durations, failures and per-run logs. |
-| Settings | Scoring weights, AI model fallback and usage limits, data sources. |
+| Overview | Daily post, metrics, recommendations and the queue |
+| Trends | Scored trends, filters and review status |
+| Studio | Posts grouped by trend, variants per style |
+| Library | Search and manage posts by status |
+| Automation | Runs, durations, failures and logs |
+| Settings | Weights, models, limits and sources |
 
 ## How it works
 
-Pipeline: `collect -> cluster -> score -> cleanup -> nightly post`, scheduled daily and executable on demand.
+Pipeline: `collect -> cluster -> score -> cleanup -> nightly post`. It runs daily and every stage can be triggered on demand.
 
 - Backend: Laravel 13 API, MySQL 8, database queue and scheduler. No Redis required.
-- Frontend: React 19 + Vite + Tailwind v4 single-page app (design system documented in frontend/DESIGN.md).
-- AI: a provider abstraction with automatic model discovery and fallback, so a changing gateway roster does not break generation.
+- Frontend: React 19 + Vite + Tailwind v4 single-page app. The design system is documented in frontend/DESIGN.md.
+- AI: a provider abstraction with automatic model discovery and fallback, so a changing model roster does not break generation.
 
-## Getting started
+## Adapt it to other domains
+
+Trend Discover is tuned for software engineering, but every domain-specific part is configuration, not code:
+
+- **Sources** - add or remove collectors and RSS feeds.
+- **Focus topics** - point the boost at another field.
+- **Scoring** - retune the weights and the saturation penalty.
+- **Prompts** - change formats, voices and research instructions.
+
+Fork it for AI research, security, data engineering or any field with public feeds.
+
+## Quick start
 
 Requirements: PHP 8.3+, Composer, Node 20+, MySQL 8.
 
@@ -60,7 +97,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Login sessions last 60 minutes.
+Open http://localhost:5173. The dev server proxies `/api` to `:8000`, and login sessions last 60 minutes.
 
 To run the scheduler, queue worker and dev server together:
 
@@ -69,6 +106,15 @@ powershell -ExecutionPolicy Bypass -File scripts/start-stack.ps1
 ```
 
 Optional: set `GITHUB_TOKEN` in `.env` to raise GitHub API limits.
+
+## Project layout
+
+```
+backend/    Laravel 13 API: collectors, clustering, scoring, jobs, prompts
+frontend/   React 19 SPA (design system in frontend/DESIGN.md)
+docs/       Architecture, API, runbook, cookbook and plan
+scripts/    start-stack.ps1 for local development
+```
 
 ## Documentation
 
@@ -79,6 +125,14 @@ Optional: set `GITHUB_TOKEN` in `.env` to raise GitHub API limits.
 - docs/PLAN.md - roadmap, progress and decision log
 - frontend/DESIGN.md - the Signal Desk UI system
 
+## Contributing
+
+Issues and pull requests are welcome. Read docs/ARCHITECTURE.md before changing pipeline behavior, and docs/PLAN.md for the roadmap and decision log.
+
 ## Status
 
 Actively developed. Current focus: the publishing workflow and automated quality checks.
+
+## License
+
+MIT. See LICENSE.
