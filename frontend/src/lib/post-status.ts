@@ -67,9 +67,33 @@ export function postStatusMeta(status: string): PostStatusMeta {
   )
 }
 
-/** Lifecycle actions available from the Library/Studio menus. */
-export const POST_STATUS_ACTIONS: Array<{ status: string; label: string }> = [
+export interface PostStatusAction {
+  status: string
+  label: string
+}
+
+const DEFAULT_ACTIONS: PostStatusAction[] = [
   { status: 'review', label: 'Mark for review' },
   { status: 'ready', label: 'Mark ready' },
+  { status: 'published', label: 'Mark as posted' },
   { status: 'archived', label: 'Archive' },
 ]
+
+/**
+ * Lifecycle actions offered for a post, excluding its current status.
+ * Posted posts can be unmarked (back to Ready) instead.
+ */
+export function postStatusActions(status: string): PostStatusAction[] {
+  if (status === 'published') {
+    return [
+      { status: 'ready', label: 'Unmark as posted (Ready)' },
+      { status: 'archived', label: 'Archive' },
+    ]
+  }
+
+  return DEFAULT_ACTIONS.filter((action) => action.status !== status)
+}
+
+export function isPosted(status: string): boolean {
+  return status === 'published'
+}

@@ -45,7 +45,12 @@ Check these in `backend/.env` once:
 2. Or open the dashboard at `http://localhost:5173` → **Today's post** card →
    **Copy for LinkedIn** (hashtags included).
 3. Paste into LinkedIn, publish.
-4. Optional polish: **Open in Studio** to tweak the hook/body or generate a code card
+4. Back in the app, hit **Mark as posted** — either the one-click action on the copy
+   toast, the button on the dashboard tile, the editor action bar, a Studio row, or the
+   Library menu. This records the posted date, moves the post to the **Posted** tab, and
+   marks its trend **Posted** so tomorrow's picker skips it. Mistake? **Unmark as posted**
+   puts everything back.
+5. Optional polish: **Open in Post Studio** to tweak the hook/body or generate a code card
    visual (Visuals tab → **Copy image**, then paste both into LinkedIn), then
    **Copy for LinkedIn** from the editor.
 

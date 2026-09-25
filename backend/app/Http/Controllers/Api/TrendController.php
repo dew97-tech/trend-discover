@@ -156,7 +156,21 @@ class TrendController extends Controller
             angle: $request->input('angle'),
         );
 
-        GeneratePostJob::dispatch($id, $spec, force: (bool) $request->boolean('force'));
+        $queued = \App\Support\UniqueJobDispatcher::dispatch(
+            new GeneratePostJob($id, $spec, force: (bool) $request->boolean('force')),
+        );
+
+        if (! $queued) {
+            Log::channel('pipeline')->warning('[TrendController] generate skipped — identical job already queued', [
+                'trend_id' => $id,
+                'format' => $spec->format,
+                'tone' => $spec->tone,
+            ]);
+
+            return response()->json([
+                'message' => 'This exact style, voice and angle is already queued — wait for it or change the angle.',
+            ], 409);
+        }
 
         return response()->json([
             'message' => 'Post generation queued.',

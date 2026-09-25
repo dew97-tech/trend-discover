@@ -109,6 +109,8 @@ export interface ContentPost {
   word_count: number | null
   version_count?: number
   generated_at: string | null
+  published_at?: string | null
+  published_channel?: string | null
   updated_at?: string | null
 }
 
@@ -238,6 +240,18 @@ export function patchPost(
 
 export function regeneratePost(id: number): Promise<{ message: string }> {
   return api(`/posts/${id}/regenerate`, { method: 'POST' })
+}
+
+/**
+ * Lifecycle status change. `published` marks the post as posted: it stamps the
+ * publish date and marks the source trend as posted too. Moving away from
+ * `published` clears the stamp and restores the trend when nothing is posted.
+ */
+export function updatePostStatus(
+  id: number,
+  status: string,
+): Promise<{ message: string; data: ContentPost }> {
+  return api(`/posts/${id}/status`, { method: 'POST', body: { status } })
 }
 
 /** Queues AI hashtag selection for a post (async — poll the post afterwards). */

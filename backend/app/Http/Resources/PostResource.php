@@ -26,6 +26,8 @@ class PostResource extends JsonResource
             'word_count' => $this->word_count,
             'version_count' => $this->whenCounted('versions'),
             'generated_at' => $this->generated_at?->toIso8601String(),
+            'published_at' => $this->published_at?->toIso8601String(),
+            'published_channel' => $this->published_channel,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

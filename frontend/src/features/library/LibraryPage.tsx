@@ -25,10 +25,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { api } from '@/lib/api'
 import { CONTENT_FORMATS } from '@/lib/content-formats'
-import { POST_STATUS_ACTIONS } from '@/lib/post-status'
-import { deletePost, fetchPosts, type ContentPost } from '../trends/api'
+import { postStatusActions } from '@/lib/post-status'
+import { deletePost, fetchPosts, updatePostStatus, type ContentPost } from '../trends/api'
 
 const TAB_FILTERS: Record<string, string> = {
   active: 'draft,review,ready',
@@ -105,8 +104,8 @@ export function LibraryPage() {
 
   async function changeStatus(postId: number, status: string) {
     try {
-      await api(`/posts/${postId}/status`, { method: 'POST', body: { status } })
-      toast.success(`Moved to ${status}.`)
+      const result = await updatePostStatus(postId, status)
+      toast.success(result.message)
       load()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Status change failed.')
@@ -206,9 +205,11 @@ export function LibraryPage() {
                 metaLeft={<span>v{post.version_count ?? 1}</span>}
                 metaRight={
                   <span>
-                    {post.updated_at || post.generated_at
-                      ? new Date(post.updated_at ?? post.generated_at ?? 0).toLocaleDateString()
-                      : '—'}
+                    {post.published_at
+                      ? `posted ${new Date(post.published_at).toLocaleDateString()}`
+                      : post.updated_at || post.generated_at
+                        ? new Date(post.updated_at ?? post.generated_at ?? 0).toLocaleDateString()
+                        : '—'}
                   </span>
                 }
                 actions={
@@ -224,7 +225,7 @@ export function LibraryPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                      {POST_STATUS_ACTIONS.filter((a) => a.status !== post.status).map((action) => (
+                      {postStatusActions(post.status).map((action) => (
                         <DropdownMenuItem
                           key={action.status}
                           onClick={() => void changeStatus(post.id, action.status)}

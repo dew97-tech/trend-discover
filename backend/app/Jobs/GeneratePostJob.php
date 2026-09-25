@@ -29,7 +29,10 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
 
     public function uniqueId(): string
     {
-        return "generate-{$this->trendId}-{$this->spec->fingerprint()}";
+        // Hashed: the raw fingerprint embeds the user's angle (up to 500
+        // chars) and would overflow cache_locks.key (varchar 255) for long
+        // angles — a swallowed insert error that silently dropped dispatches.
+        return "generate-{$this->trendId}-".md5($this->spec->fingerprint());
     }
 
     public function __construct(

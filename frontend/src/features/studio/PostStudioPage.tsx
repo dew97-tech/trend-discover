@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowsClockwiseIcon,
+  CheckCircleIcon,
   CircleNotchIcon,
   DotsThreeIcon,
   MagnifyingGlassIcon,
@@ -29,6 +30,7 @@ import { ScorePill } from '@/components/shared/ScorePill'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { contentFormatLabel } from '@/lib/content-formats'
+import { postStatusActions } from '@/lib/post-status'
 import { cn } from '@/lib/utils'
 import {
   clearPendingGeneration,
@@ -36,6 +38,7 @@ import {
   deleteTrendPosts,
   fetchGroupedPosts,
   getPendingGenerations,
+  updatePostStatus,
   type ContentPost,
   type PostGroup,
 } from '../trends/api'
@@ -167,6 +170,16 @@ export function PostStudioPage() {
     }
   }
 
+  async function changeStatus(post: ContentPost, status: string) {
+    try {
+      const result = await updatePostStatus(post.id, status)
+      toast.success(result.message)
+      load()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Status change failed.')
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6">
       <PageHeader
@@ -238,6 +251,7 @@ export function PostStudioPage() {
                 group={group}
                 onOpen={(postId) => navigate(`/studio/${postId}`)}
                 onNewVariant={() => setPickerTrendId(group.trend.id)}
+                onStatusChange={(post, status) => void changeStatus(post, status)}
                 onDeletePost={(post) =>
                   setPendingDelete({
                     type: 'post',
@@ -305,6 +319,7 @@ interface GroupCardProps {
   group: PostGroup
   onOpen: (postId: number) => void
   onNewVariant: () => void
+  onStatusChange: (post: ContentPost, status: string) => void
   onDeletePost: (post: ContentPost) => void
   onDeleteGroup: () => void
 }
@@ -313,6 +328,7 @@ function TrendGroupCard({
   group,
   onOpen,
   onNewVariant,
+  onStatusChange,
   onDeletePost,
   onDeleteGroup,
 }: GroupCardProps) {
@@ -386,6 +402,9 @@ function TrendGroupCard({
                 {post.hashtags && post.hashtags.length > 0
                   ? ` · ${post.hashtags.length} tags`
                   : ''}
+                {post.published_at
+                  ? ` · posted ${new Date(post.published_at).toLocaleDateString()}`
+                  : ''}
               </p>
             </button>
 
@@ -402,7 +421,39 @@ function TrendGroupCard({
               </span>
             ) : null}
 
-            <StatusBadge status={post.status} />
+            {post.status === 'ready' || post.status === 'review' ? (
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => onStatusChange(post, 'published')}
+              >
+                <CheckCircleIcon className="size-3.5" />
+                Mark as posted
+              </Button>
+            ) : null}
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+                  aria-label="Change post status"
+                >
+                  <StatusBadge status={post.status} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {postStatusActions(post.status).map((action) => (
+                  <DropdownMenuItem
+                    key={action.status}
+                    onClick={() => onStatusChange(post, action.status)}
+                  >
+                    {action.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <Button
               variant="ghost"

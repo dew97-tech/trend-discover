@@ -23,9 +23,16 @@ class PostController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        // The documented API shape is filter[status], filter[format], …;
+        // top-level keys are still accepted for backwards compatibility.
+        $filters = array_merge(
+            (array) $request->input('filter', []),
+            $request->only(['status', 'format', 'trend_id', 'search']),
+        );
+
         return PostResource::collection(
             $this->posts->filterPaginated(
-                $request->only(['status', 'format', 'trend_id', 'search']),
+                $filters,
                 max(1, min(50, (int) $request->input('per_page', 20))),
             ),
         );
@@ -122,26 +129,28 @@ class PostController extends Controller
         return response()->json(['message' => 'Hashtag generation queued.'], 202);
     }
 
-    public function updateStatus(\Illuminate\Http\Request $request, int $id): JsonResponse
+    /**
+     * Status transitions, including publishing. Marking `published` stamps the
+     * publish date and syncs the trend; leaving it clears the stamp.
+     */
+    public function updateStatus(Request $request, int $id, ContentPostService $service): JsonResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'string', 'in:draft,review,ready,archived'],
+            'status' => ['required', 'string', 'in:draft,review,ready,published,archived'],
+            'channel' => ['nullable', 'string', 'max:32'],
         ]);
 
         $post = ContentPost::query()->find($id);
         abort_unless($post !== null, 404);
 
-        // Published is exclusive to the future publishing flow.
-        if ($post->status === \App\Enums\PostStatus::Published) {
-            return response()->json([
-                'message' => 'Published posts cannot change state here.',
-            ], 422);
-        }
+        $status = \App\Enums\PostStatus::from($validated['status']);
 
-        $post->forceFill(['status' => $validated['status']])->save();
+        $post = $service->changeStatus($post, $status, $validated['channel'] ?? null);
 
         return response()->json([
-            'message' => "Post moved to {$validated['status']}.",
+            'message' => $status === \App\Enums\PostStatus::Published
+                ? 'Marked as posted.'
+                : "Post moved to {$status->label()}.",
             'data' => new PostResource($post->fresh(['trend:id,title'])->loadCount('versions')),
         ]);
     }
@@ -187,7 +196,15 @@ class PostController extends Controller
             angle: $post->angle,
         );
 
-        GeneratePostJob::dispatch($post->trend_id, $spec, force: true);
+        $queued = \App\Support\UniqueJobDispatcher::dispatch(
+            new GeneratePostJob($post->trend_id, $spec, force: true),
+        );
+
+        if (! $queued) {
+            return response()->json([
+                'message' => 'An identical generation is already queued for this post — wait for it to finish.',
+            ], 409);
+        }
 
         return response()->json(['message' => 'Regeneration queued.'], 202);
     }

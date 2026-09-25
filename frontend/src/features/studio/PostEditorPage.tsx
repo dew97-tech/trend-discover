@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
   ArrowsClockwiseIcon,
+  CheckCircleIcon,
   CheckIcon,
   CircleNotchIcon,
   CopyIcon,
@@ -36,6 +37,7 @@ import {
   generatePostHashtags,
   patchPost,
   regeneratePost,
+  updatePostStatus,
   type ContentPost,
   type RevisionTarget,
 } from '../trends/api'
@@ -172,18 +174,46 @@ export function PostEditorPage() {
           action: { label: 'Open Post Studio', onClick: () => navigate('/studio') },
         })
       })
-      .catch(() => toast.error('Regeneration failed.'))
+      .catch((err: unknown) =>
+        toast.error(err instanceof Error && err.message ? err.message : 'Regeneration failed.'),
+      )
       .finally(() => setRegenerating(false))
   }
 
+  async function markPosted(status: string) {
+    if (!post) return
+
+    try {
+      const result = await updatePostStatus(post.id, status)
+      setPost((prev) => (prev ? { ...prev, ...result.data } : prev))
+      toast.success(result.message)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Status change failed.')
+    }
+  }
+
   async function handleCopy() {
+    if (!post) return
+
     await navigator.clipboard.writeText(copyText)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
-    toast.success(
+
+    const message =
       includeHashtags && hashtags.length > 0
         ? 'Copied with hashtags — paste into LinkedIn.'
-        : 'Copied — paste into LinkedIn.',
+        : 'Copied — paste into LinkedIn.'
+
+    toast.success(
+      message,
+      post.status !== 'published'
+        ? {
+            action: {
+              label: 'Mark as posted',
+              onClick: () => void markPosted('published'),
+            },
+          }
+        : undefined,
     )
   }
 
@@ -603,6 +633,22 @@ export function PostEditorPage() {
           {copied ? <CheckIcon className="size-4 text-success" /> : <CopyIcon className="size-4" />}
           {copied ? 'Copied' : 'Copy for LinkedIn'}
         </Button>
+        {post.status !== 'published' ? (
+          <Button variant="outline" onClick={() => void markPosted('published')}>
+            <CheckCircleIcon className="size-4" />
+            Mark as posted
+          </Button>
+        ) : (
+          <>
+            <span className="text-xs text-muted-foreground">
+              Posted
+              {post.published_at ? ` ${new Date(post.published_at).toLocaleDateString()}` : ''}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void markPosted('ready')}>
+              Unmark as posted
+            </Button>
+          </>
+        )}
         <Button
           variant="outline"
           onClick={handleRegenerate}

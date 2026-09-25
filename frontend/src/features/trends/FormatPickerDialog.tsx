@@ -87,7 +87,13 @@ export function FormatPickerDialog({
         onOpenChange(false)
         onQueued?.()
       })
-      .catch(() => toast.error('Could not queue generation. Try again.'))
+      .catch((err: unknown) =>
+        toast.error(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not queue generation. Try again.',
+        ),
+      )
       .finally(() => setSubmitting(false))
   }
 

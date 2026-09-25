@@ -47,6 +47,7 @@ class DashboardController extends Controller
                         'quality_score' => (float) $todayPost->quality_score,
                         'trend_title' => $todayPost->trend?->title,
                         'generated_at' => $todayPost->generated_at?->toIso8601String(),
+                        'published_at' => $todayPost->published_at?->toIso8601String(),
                     ],
                     'recent_content' => $this->posts->recent(4)->map(
                         fn ($post) => [

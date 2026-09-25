@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  CheckCircleIcon,
   ClipboardIcon,
   ClipboardTextIcon,
   LightningIcon,
@@ -23,6 +24,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { contentFormatLabel } from '@/lib/content-formats'
 import { api } from '@/lib/api'
 import { FormatPickerDialog } from '@/features/trends/FormatPickerDialog'
+import { updatePostStatus } from '@/features/trends/api'
 import type { Trend } from '@/features/trends/types'
 
 interface TodayPost {
@@ -36,6 +38,7 @@ interface TodayPost {
   quality_score: number | null
   trend_title?: string | null
   generated_at: string | null
+  published_at?: string | null
 }
 
 interface DashboardData {
@@ -111,18 +114,44 @@ export function DashboardPage() {
     return () => clearInterval(timer)
   }, [load])
 
-  const copyForLinkedIn = useCallback(async (post: TodayPost) => {
-    const tags = (post.hashtags ?? []).map((t) => `#${t}`).join(' ')
-    const full = [post.hook?.trim(), post.body.trim()].filter(Boolean).join('\n\n')
-    const text = `${full}${tags ? `\n\n${tags}` : ''}`
+  const markPosted = useCallback(
+    async (post: TodayPost, status: string) => {
+      try {
+        const result = await updatePostStatus(post.id, status)
+        toast.success(result.message)
+        load()
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Status change failed.')
+      }
+    },
+    [load],
+  )
 
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.success('Copied — paste it into LinkedIn.')
-    } catch {
-      toast.error('Clipboard blocked by the browser. Copy from the Studio preview instead.')
-    }
-  }, [])
+  const copyForLinkedIn = useCallback(
+    async (post: TodayPost) => {
+      const tags = (post.hashtags ?? []).map((t) => `#${t}`).join(' ')
+      const full = [post.hook?.trim(), post.body.trim()].filter(Boolean).join('\n\n')
+      const text = `${full}${tags ? `\n\n${tags}` : ''}`
+
+      try {
+        await navigator.clipboard.writeText(text)
+        toast.success(
+          'Copied — paste it into LinkedIn.',
+          post.status !== 'published'
+            ? {
+                action: {
+                  label: 'Mark as posted',
+                  onClick: () => void markPosted(post, 'published'),
+                },
+              }
+            : undefined,
+        )
+      } catch {
+        toast.error('Clipboard blocked by the browser. Copy from the Studio preview instead.')
+      }
+    },
+    [markPosted],
+  )
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-10 px-4 py-8 sm:px-6">
@@ -166,6 +195,9 @@ export function DashboardPage() {
             <CardContent className="space-y-4 pt-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <StatusBadge status={data.today_post.status} />
+                {data.today_post.published_at ? (
+                  <span>posted {new Date(data.today_post.published_at).toLocaleDateString()}</span>
+                ) : null}
                 <span className="font-mono">{contentFormatLabel(data.today_post.format)}</span>
                 <span aria-hidden>·</span>
                 <span className="font-mono tabular-nums">
@@ -198,8 +230,28 @@ export function DashboardPage() {
                   <ClipboardIcon className="size-3.5" />
                   Copy post
                 </Button>
+                {data.today_post.status !== 'published' ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      data.today_post && void markPosted(data.today_post, 'published')
+                    }
+                  >
+                    <CheckCircleIcon className="size-3.5" />
+                    Mark as posted
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => data.today_post && void markPosted(data.today_post, 'ready')}
+                  >
+                    Unmark as posted
+                  </Button>
+                )}
                 <Button asChild size="sm" variant="outline">
-                  <Link to={`/studio/${data.today_post.id}`}>Open in Studio</Link>
+                  <Link to={`/studio/${data.today_post.id}`}>Open in Post Studio</Link>
                 </Button>
               </div>
               {data.today_post.trend_title ? (

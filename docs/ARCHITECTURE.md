@@ -276,6 +276,18 @@ Failure handling: every job wraps `handle()` with JobRun start/finish; failures 
 error message and rethrow so `failed_jobs` also captures them. `GET /api/jobs` surfaces
 the last 50 runs with durations.
 
+### Unique jobs & honest dispatch
+`ShouldBeUnique` uses `cache_locks.key` (varchar 255). Unique IDs must therefore be short
+or hashed: `GeneratePostJob::uniqueId()` hashes its `style|voice|angle` fingerprint, because
+the raw fingerprint embeds the user's angle (up to 500 chars) and overflowed the column —
+Laravel's `DatabaseLock` swallows the failed insert and **silently drops the dispatch**
+while `Job::dispatch()` returns normally.
+
+Controllers therefore dispatch unique jobs through `App\Support\UniqueJobDispatcher`,
+which acquires the lock explicitly and returns `false` when an identical job is already
+queued. `POST /trends/{id}/generate` and `POST /posts/{id}/regenerate` answer **409** in
+that case instead of a false 202.
+
 ### Per-job logging
 
 `JobRunRepository::logger()` returns a `RunLogger`; it builds an **on-demand daily
@@ -471,6 +483,22 @@ lists / links are styled, and emoji-led lines keep their emoji as bullets. A **R
 switch shows exactly what gets copied, the hook carries the LinkedIn ~210-char
 "see more" fold marker, and the footer reports characters/words/blocks. The copy path
 itself is unchanged — raw `body` + hashtags.
+
+### Publishing & posted tracking
+Posts have a lifecycle (`draft → review → ready → published → archived`). Marking a post
+**Posted** is a manual confirmation that the content was published on LinkedIn:
+`POST /posts/{id}/status {status: published}` → `ContentPostService::changeStatus()`
+stamps `published_at` + `published_channel=linkedin` (idempotent re-mark keeps the first
+stamp) and **syncs the trend's manual `workflow_status` to Posted** so the nightly picker
+stops suggesting it. Moving away from `published` clears the stamp and restores the trend
+to Ready only when no other published post remains; soft-deleted trends are skipped so a
+cleanup can never break publishing. The transition runs in one transaction.
+
+Surfaces: Post Studio rows (quick *Mark as posted* + status dropdown), Post Library menu,
+the editor's action bar, and the dashboard's Today's-post tile — plus a one-click
+**Mark as posted** action on the *Copy for LinkedIn* toast. `GET /posts` accepts the
+documented `filter[status|format|trend_id|search]` shape (comma-separated statuses) which
+powers the Active / Posted / Archived tabs.
 
 ### Visuals
 Snippet derivation (`SnippetService`) returns a `{code, language, title}` spec rendered
