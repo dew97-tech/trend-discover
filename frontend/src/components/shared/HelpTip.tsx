@@ -1,4 +1,4 @@
-import { QuestionIcon } from '@phosphor-icons/react'
+import { QuestionIcon } from '@/lib/icons'
 import {
   Tooltip,
   TooltipContent,
@@ -25,7 +25,7 @@ export function HelpTip({ text, side = 'top', className }: Props) {
           type="button"
           aria-label="More information"
           className={cn(
-            'inline-flex shrink-0 cursor-help rounded-sm text-muted-foreground/60 transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none',
+            'inline-flex shrink-0 cursor-help rounded-sm text-muted-foreground/60 transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             className,
           )}
         >

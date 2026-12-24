@@ -5,8 +5,9 @@ import {
   PaperPlaneTiltIcon,
   RepeatIcon,
   ThumbsUpIcon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { Switch } from '@/components/ui/switch'
+import { safeUrl } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import {
   LINKEDIN_FOLD,
@@ -20,6 +21,7 @@ interface Props {
   body: string
   hashtags: string[]
   includeHashtags: boolean
+  onIncludeHashtagsChange: (include: boolean) => void
 }
 
 const INLINE_PATTERN = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*)/g
@@ -49,16 +51,21 @@ function renderInline(text: string): ReactNode[] {
       )
     } else if (token.startsWith('[')) {
       const link = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
+      const href = safeUrl(link?.[2])
       nodes.push(
-        <a
-          key={index}
-          href={link?.[2] ?? '#'}
-          target="_blank"
-          rel="noreferrer"
-          className="text-signal hover:underline"
-        >
-          {link?.[1] ?? token}
-        </a>,
+        href ? (
+          <a
+            key={index}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-signal underline"
+          >
+            {link?.[1]}
+          </a>
+        ) : (
+          <span key={index}>{link?.[1] ?? token}</span>
+        ),
       )
     } else {
       nodes.push(<em key={index}>{token.slice(1, -1)}</em>)
@@ -77,7 +84,7 @@ function Block({ block }: { block: PostBlock }) {
     return (
       <div className="relative overflow-hidden rounded-md border border-code-border bg-code">
         {block.lang ? (
-          <span className="absolute top-2 right-2 rounded-sm bg-white/10 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-white/50 uppercase">
+          <span className="absolute top-2 right-2 rounded-sm bg-white/10 px-1.5 py-0.5 text-xs tracking-[0.08em] text-white/50 uppercase">
             {block.lang}
           </span>
         ) : null}
@@ -112,7 +119,13 @@ function Block({ block }: { block: PostBlock }) {
  * LinkedIn-style reading preview for a post body. The Rich view renders
  * sections/code/bullets; the Raw view shows exactly what gets copied.
  */
-export function PostBodyPreview({ hook, body, hashtags, includeHashtags }: Props) {
+export function PostBodyPreview({
+  hook,
+  body,
+  hashtags,
+  includeHashtags,
+  onIncludeHashtagsChange,
+}: Props) {
   const [raw, setRaw] = useState(false)
   const full = [hook.trim(), body.trim()].filter(Boolean).join('\n\n')
   const blocks = parsePostBody(body)
@@ -121,17 +134,24 @@ export function PostBodyPreview({ hook, body, hashtags, includeHashtags }: Props
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-4">
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          Raw text (what gets copied)
-          <Switch checked={raw} onCheckedChange={setRaw} className="scale-75" />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <label className="flex items-center gap-2">
+          <Switch checked={includeHashtags} onCheckedChange={onIncludeHashtagsChange} />
+          Hashtags
         </label>
+        <label className="flex items-center gap-2" title="Shows exactly what gets copied">
+          <Switch checked={raw} onCheckedChange={setRaw} />
+          Raw text
+        </label>
+        <span className={cn('ml-auto text-xs text-muted-foreground', stats.characters > 3000 && 'text-danger')}>
+          {stats.characters.toLocaleString()} of 3,000 characters
+        </span>
       </div>
 
-      <div className="mx-auto max-w-2xl rounded-lg border border-border bg-surface p-5">
+      <div className="rounded-lg border border-border bg-surface p-5">
         {/* Post chrome */}
         <div className="flex items-center gap-2 border-b border-border pb-3">
-          <span className="flex size-8 items-center justify-center rounded-md bg-signal-soft text-xs font-semibold text-signal">
+          <span className="flex size-10 items-center justify-center rounded-full bg-signal-soft text-xs font-semibold text-signal">
             You
           </span>
           <div className="text-xs">
@@ -157,7 +177,7 @@ export function PostBodyPreview({ hook, body, hashtags, includeHashtags }: Props
             ))}
 
             {foldAfterHook ? (
-              <p className="border-y border-dashed border-border-strong py-1.5 text-center text-[11px] text-muted-foreground">
+              <p className="border-y border-dashed border-border-strong py-1.5 text-center text-xs text-muted-foreground">
                 “see more” fold after ~{LINKEDIN_FOLD} characters
               </p>
             ) : null}
@@ -165,27 +185,24 @@ export function PostBodyPreview({ hook, body, hashtags, includeHashtags }: Props
         )}
 
         {includeHashtags && hashtags.length > 0 ? (
-          <p className="pt-3 font-mono text-sm text-signal">
+          <p className="pt-3 text-sm text-signal">
             {hashtags.map((tag) => `#${tag}`).join(' ')}
           </p>
         ) : null}
 
         {/* Engagement bar — visual completeness only */}
-        <div className="mt-4 flex items-center gap-4 border-t border-border pt-2 text-[11px] text-muted-foreground">
+        <div aria-hidden className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
-            <ThumbsUpIcon className="size-3" aria-hidden /> Like
+            <ThumbsUpIcon className="size-4" /> Like
           </span>
           <span className="flex items-center gap-1">
-            <ChatCircleIcon className="size-3" aria-hidden /> Comment
+            <ChatCircleIcon className="size-4" /> Comment
           </span>
           <span className="flex items-center gap-1">
-            <RepeatIcon className="size-3" aria-hidden /> Repost
+            <RepeatIcon className="size-4" /> Repost
           </span>
           <span className="flex items-center gap-1">
-            <PaperPlaneTiltIcon className="size-3" aria-hidden /> Send
-          </span>
-          <span className={cn('ml-auto font-mono tabular-nums', stats.characters > 3000 && 'text-danger')}>
-            {stats.characters} / 3000 characters · {stats.words} words · {stats.paragraphs} blocks
+            <PaperPlaneTiltIcon className="size-4" /> Send
           </span>
         </div>
       </div>

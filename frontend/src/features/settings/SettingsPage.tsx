@@ -4,7 +4,7 @@ import {
   CircleNotchIcon,
   FloppyDiskIcon,
   WarningIcon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { HelpTip } from '@/components/shared/HelpTip'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { api } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { fetchSources, type SourceRow } from './api'
 
 interface Weights extends Record<string, number> {}
@@ -66,7 +67,7 @@ const WEIGHT_FIELDS: WeightField[] = [
   {
     key: 'novelty',
     label: 'Originality',
-    help: 'Rewards under-covered topics — the core anti-overexposure goal.',
+    help: 'Rewards under-covered topics — the main defence against crowded topics.',
   },
   {
     key: 'topic_focus',
@@ -107,6 +108,14 @@ const LIMIT_FIELDS: Array<{ key: string; label: string; help: string }> = [
     help: 'Safety ceiling on AI calls per day across research, posts, snippets and prompts.',
   },
 ]
+
+const SECTIONS = [
+  ['scoring', 'Trend scoring'],
+  ['model', 'AI model'],
+  ['backups', 'Backup models'],
+  ['limits', 'Usage limits'],
+  ['sources', 'Data sources'],
+] as const
 
 export function SettingsPage() {
   const [weights, setWeights] = useState<Weights>({})
@@ -154,6 +163,8 @@ export function SettingsPage() {
     .filter(([k]) => !k.includes('saturation'))
     .reduce((sum, [, v]) => sum + Number(v), 0)
 
+  const weightsValid = Math.abs(weightSum - 1) <= 0.05
+
   const activeModel = models.find((m) => m.id === model)
   const activeBroken = activeModel
     ? !activeModel.on_gateway || activeModel.working === false
@@ -165,13 +176,13 @@ export function SettingsPage() {
 
   function handleSaveWeights() {
     if (Math.abs(weightSum - 1) > 0.05) {
-      toast.error(`Dimension weights must sum to ≈1.00 — currently ${weightSum.toFixed(2)}.`)
+      toast.error(`Weights must add up to 1.00. They add up to ${weightSum.toFixed(2)}.`)
       return
     }
 
     setSavingWeights(true)
     api('/settings', { method: 'PATCH', body: { weights } })
-      .then(() => toast.success('Scoring weights saved — applied to future scoring runs.'))
+      .then(() => toast.success('Scoring weights saved. The next scoring run uses them.'))
       .catch(() => toast.error('Save failed.'))
       .finally(() => setSavingWeights(false))
   }
@@ -187,7 +198,7 @@ export function SettingsPage() {
   function handleModelChange(next: string) {
     setModel(next)
     api('/settings', { method: 'PATCH', body: { model: next } })
-      .then(() => toast.success(`AI model switched to ${next} — applies immediately.`))
+      .then(() => toast.success(`Now using ${next}.`))
       .catch(() => toast.error('Model switch failed.'))
   }
 
@@ -210,7 +221,7 @@ export function SettingsPage() {
 
     api('/settings/models/refresh', { method: 'POST' })
       .then(() => {
-        toast.info('Probing the gateway roster for cheap/fast candidates…')
+        toast.info('Testing which models respond fastest…')
 
         const timer = setInterval(() => {
           api<{ models: ModelOption[]; last_refreshed_at: string | null; auto_discover: boolean }>(
@@ -228,7 +239,7 @@ export function SettingsPage() {
               } else if (Date.now() - startedAt > 90_000) {
                 clearInterval(timer)
                 setRefreshing(false)
-                toast.error('Refresh is taking longer than expected — check Jobs.')
+                toast.error('Refresh is taking longer than expected. Check Automation.')
               }
             })
             .catch(() => {
@@ -261,29 +272,47 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-8 px-4 py-8 sm:px-6">
-      <PageHeader
-        title="Settings"
-        description="Runtime configuration — changes apply without redeploying."
-      />
+    <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-8 sm:py-8">
+      <PageHeader title="Settings" description="Changes apply to the next run. Nothing needs a restart." />
 
-      {/* Scoring weights */}
-      <Card>
-        <CardHeader className="pb-2">
+      <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[180px_minmax(0,720px)]">
+        <nav aria-label="Settings sections" className="sticky top-8 -ml-3 space-y-1 max-lg:hidden">
+          {SECTIONS.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className="block rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="space-y-6">
+
+      <Card id="scoring" className="scroll-mt-20 p-5 lg:scroll-mt-8">
+        <CardHeader className="px-0">
           <div className="flex items-center justify-between">
-            <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+            <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
               Trend scoring
               <HelpTip text="Weights for the overall trend score. The score is normalized by the sum of weights, so relative values matter more than exact totals." />
-            </p>
-            <Badge variant={Math.abs(weightSum - 1) <= 0.05 ? 'secondary' : 'destructive'}>
-              sum {weightSum.toFixed(2)} / 1.00
-            </Badge>
+            </h2>
+            <span
+              className={cn(
+                'rounded-sm px-2 py-0.5 text-sm font-medium',
+                weightsValid ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
+              )}
+            >
+              {weightsValid
+                ? 'Adds up to 1.00'
+                : `Adds up to ${weightSum.toFixed(2)}, needs 1.00`}
+            </span>
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 px-0">
           {WEIGHT_FIELDS.map(({ key, label, help }) => (
             <div key={key} className="flex items-center gap-3">
-              <span className="flex w-44 shrink-0 items-center gap-1 text-xs">
+              <span className="flex w-36 shrink-0 items-center gap-1 text-sm sm:w-48">
                 {label}
                 <HelpTip text={help} />
               </span>
@@ -295,17 +324,17 @@ export function SettingsPage() {
                 value={weights[key] ?? 0}
                 onChange={(e) => setWeights((w) => ({ ...w, [key]: Number(e.target.value) }))}
                 aria-label={`${label} weight`}
-                className="h-1.5 flex-1 accent-[var(--signal)]"
+                className="min-w-0 flex-1"
               />
-              <span className="w-10 text-right font-mono text-xs tabular-nums">
+              <span className="w-12 text-right text-sm">
                 {(weights[key] ?? 0).toFixed(2)}
               </span>
             </div>
           ))}
 
           <div className="flex items-center gap-3 border-t pt-3">
-            <span className="flex w-44 shrink-0 items-center gap-1 text-xs">
-              Overexposure penalty
+            <span className="flex w-36 shrink-0 items-center gap-1 text-sm sm:w-48">
+              Crowding penalty
               <HelpTip text="How hard topics that are already everywhere get pushed down. Higher = more room for niche stories." />
             </span>
             <input
@@ -317,30 +346,29 @@ export function SettingsPage() {
               onChange={(e) =>
                 setWeights((w) => ({ ...w, saturation_penalty_weight: Number(e.target.value) }))
               }
-              aria-label="Overexposure penalty"
-              className="h-1.5 flex-1 accent-[var(--danger)]"
+              aria-label="Crowding penalty"
+              className="min-w-0 flex-1"
             />
-            <span className="w-10 text-right font-mono text-xs tabular-nums">
+            <span className="w-12 text-right text-sm">
               ×{(weights.saturation_penalty_weight ?? 0.25).toFixed(2)}
             </span>
           </div>
 
-          <Button onClick={handleSaveWeights} disabled={savingWeights} size="sm">
+          <Button onClick={handleSaveWeights} disabled={savingWeights || !weightsValid} size="sm">
             {savingWeights ? <CircleNotchIcon className="size-4 animate-spin" /> : <FloppyDiskIcon className="size-4" />}
             Save weights
           </Button>
         </CardContent>
       </Card>
 
-      {/* AI model */}
-      <Card>
-        <CardHeader className="pb-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+      <Card id="model" className="scroll-mt-20 p-5 lg:scroll-mt-8">
+        <CardHeader className="px-0">
+          <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
             AI model
             <HelpTip text="Requests walk the allowlist in fallback order when a model fails. Models marked offline are not served by the gateway right now and cannot be selected." />
-          </p>
+          </h2>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 px-0">
           {activeBroken ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning">
               <WarningIcon className="size-3.5 shrink-0" />
@@ -371,27 +399,27 @@ export function SettingsPage() {
                   title={
                     m.on_gateway
                       ? undefined
-                      : 'Not available on your gateway right now — cannot be selected.'
+                      : 'Your gateway is not serving this model right now.'
                   }
                 >
                   <span className="flex items-center gap-2">
                     {m.label}
                     {m.reasoning ? (
-                      <Badge variant="outline" className="px-1 py-0 text-[10px]">
+                      <Badge variant="outline" className="px-1 py-0 text-xs">
                         reasoning
                       </Badge>
                     ) : null}
                     {m.source === 'auto' ? (
-                      <Badge variant="outline" className="px-1 py-0 font-mono text-[10px] text-signal">
+                      <Badge variant="outline" className="px-1 py-0 text-xs text-signal">
                         auto
                       </Badge>
                     ) : null}
                     {m.on_gateway ? (
-                      <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      <Badge variant="secondary" className="px-1 py-0 text-xs">
                         live
                       </Badge>
                     ) : (
-                      <Badge variant="destructive" className="px-1 py-0 text-[10px]">
+                      <Badge variant="destructive" className="px-1 py-0 text-xs">
                         offline
                       </Badge>
                     )}
@@ -407,21 +435,20 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Model resilience */}
-      <Card>
-        <CardHeader className="pb-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+      <Card id="backups" className="scroll-mt-20 p-5 lg:scroll-mt-8">
+        <CardHeader className="px-0">
+          <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
             AI backup models
             <HelpTip text="If the active model fails, requests fall back to working models discovered from the gateway. The daily refresh probes candidates and keeps the 3 fastest working ones." />
-          </p>
+          </h2>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 px-0">
           <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-1.5 text-xs">
-              Auto-discover backup models
+            <span className="flex items-center gap-1.5 text-sm">
+              Find backup models automatically
               <HelpTip text="Runs daily and whenever the whole fallback chain fails. Keeps the 3 fastest working models — no manual setup." />
             </span>
-            <Switch checked={autoDiscover} onCheckedChange={handleAutoDiscoverToggle} />
+            <Switch aria-label="Find backup models automatically" checked={autoDiscover} onCheckedChange={handleAutoDiscoverToggle} />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface-muted/50 px-3 py-2">
@@ -447,7 +474,7 @@ export function SettingsPage() {
 
           {fallbackModels.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              No auto fallbacks stored yet — run a refresh to discover the best working models.
+              No backup models stored yet. Refresh to find working ones.
             </p>
           ) : (
             <ul className="space-y-1.5">
@@ -461,13 +488,13 @@ export function SettingsPage() {
                     <span className="truncate text-muted-foreground">{m.id}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                    {m.latency_ms !== null ? <span className="font-mono tabular-nums">{m.latency_ms}ms</span> : null}
+                    {m.latency_ms !== null ? <span className="tabular-nums">{m.latency_ms}ms</span> : null}
                     {m.on_gateway ? (
-                      <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      <Badge variant="secondary" className="px-1 py-0 text-xs">
                         live
                       </Badge>
                     ) : (
-                      <Badge variant="destructive" className="px-1 py-0 text-[10px]">
+                      <Badge variant="destructive" className="px-1 py-0 text-xs">
                         offline
                       </Badge>
                     )}
@@ -479,18 +506,17 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Generation limits */}
-      <Card>
-        <CardHeader className="pb-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+      <Card id="limits" className="scroll-mt-20 p-5 lg:scroll-mt-8">
+        <CardHeader className="px-0">
+          <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
             AI usage limits
             <HelpTip text="Cost and safety controls for AI generation across the workspace." />
-          </p>
+          </h2>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 px-0">
           {LIMIT_FIELDS.map(({ key, label, help }) => (
             <div key={key} className="flex items-center gap-3">
-              <span className="flex w-52 shrink-0 items-center gap-1 text-xs">
+              <span className="flex min-w-0 flex-1 items-center gap-1 text-sm sm:w-64 sm:flex-none">
                 {label}
                 <HelpTip text={help} />
               </span>
@@ -511,15 +537,14 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Sources */}
-      <Card>
-        <CardHeader className="pb-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+      <Card id="sources" className="scroll-mt-20 p-5 lg:scroll-mt-8">
+        <CardHeader className="px-0">
+          <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
             Data sources
             <HelpTip text="Sources are fetched automatically every day. Disable one to stop using it without deleting existing items." />
-          </p>
+          </h2>
         </CardHeader>
-        <CardContent className="space-y-1">
+        <CardContent className="px-0">
           {!sources ? (
             <p className="text-xs text-muted-foreground">Loading sources…</p>
           ) : sources.length === 0 ? (
@@ -533,15 +558,21 @@ export function SettingsPage() {
                 <div>
                   <p className="text-sm font-medium">{source.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {source.items_count} items fetched
+                    {source.items_count.toLocaleString()} items fetched
                   </p>
                 </div>
-                <Switch checked={source.is_enabled} onCheckedChange={() => toggleSource(source)} />
+                <Switch
+                  checked={source.is_enabled}
+                  aria-label={`Collect from ${source.name}`}
+                  onCheckedChange={() => toggleSource(source)}
+                />
               </div>
             ))
           )}
         </CardContent>
       </Card>
+        </div>
+      </div>
     </div>
   )
 }

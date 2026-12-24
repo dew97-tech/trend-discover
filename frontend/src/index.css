@@ -3,149 +3,148 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Trend Discover — Signal Desk design system
- *
- * Direction: cool paper and ink, one signal accent, hairlines over cards.
- * Type: Geist (UI) / Newsreader (editorial display) / JetBrains Mono (data).
- * Colors are semantic: reach for a token, never a raw hex, in components.
- * Light + dark are both first-class (next-themes toggles the `.dark` class).
+ * Trend Discover, "Open Ground" design system. See DESIGN.md.
+ * Components use semantic tokens only, never raw hex.
  */
 
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --background: #f2f4f7;
-  --foreground: #15181d;
+  /* Ground and panels */
+  --background: #f1f5f2;
+  --foreground: #12211b;
   --surface: #ffffff;
-  --surface-muted: #e9edf2;
-  --surface-sunken: #eef1f5;
+  --surface-muted: #e7eeea;
+  --surface-sunken: #f1f5f2;
   --card: #ffffff;
-  --card-foreground: #15181d;
+  --card-foreground: #12211b;
   --popover: #ffffff;
-  --popover-foreground: #15181d;
+  --popover-foreground: #12211b;
 
-  /* Ink action + signal accent */
-  --primary: #15181d;
+  /* Navigation rail */
+  --rail: #123c2d;
+  --rail-foreground: #e3eee8;
+  --rail-muted: #aac4b8;
+  --rail-hover: #1b4d3b;
+  --rail-border: #245843;
+
+  /* Marigold marks open ground and the current place. Nothing else. */
+  --highlight: #f2b632;
+  --highlight-foreground: #241a02;
+
+  /* Pine acts */
+  --primary: #17573f;
   --primary-foreground: #ffffff;
-  --primary-hover: #2b313b;
-  --signal: #0a66c2;
+  --primary-hover: #0f4430;
+  --signal: #14694a;
   --signal-foreground: #ffffff;
-  --signal-soft: #e4effa;
+  --signal-soft: #d9ede2;
 
-  /* Neutrals */
-  --secondary: #e6eaef;
-  --secondary-foreground: #303742;
-  --muted: #e6eaef;
-  --muted-foreground: #5b6472;
-  --accent: #e9edf2;
-  --accent-foreground: #15181d;
-  --border: #dde2e9;
-  --border-strong: #c9d0d9;
-  --input: #c9d0d9;
-  --ring: #0a66c2;
+  --secondary: #e7eeea;
+  --secondary-foreground: #24372f;
+  --muted: #e7eeea;
+  --muted-foreground: #4d5f57;
+  --accent: #e7eeea;
+  --accent-foreground: #12211b;
+  --border: #d5dfd9;
+  --border-strong: #b5c4bc;
+  --input: #7f9288;
+  --ring: #14694a;
 
-  /* Destructive */
-  --destructive: #9f2f2d;
+  --destructive: #a32a24;
   --destructive-foreground: #ffffff;
 
-  /* Status */
-  --success: #346538;
-  --success-soft: #edf3ec;
-  --warning: #956400;
-  --warning-soft: #fbf3db;
-  --danger: #9f2f2d;
-  --danger-soft: #fdebec;
-  --info: #1f6c9f;
-  --info-soft: #e1f3fe;
+  --success: #1b6642;
+  --success-soft: #d9ede2;
+  --warning: #7d4a00;
+  --warning-soft: #fcecc8;
+  --danger: #a32a24;
+  --danger-soft: #fae3e0;
+  --info: #1b5a85;
+  --info-soft: #dbeaf5;
 
-  /* Score tiers */
-  --score-high: #346538;
-  --score-high-soft: #edf3ec;
-  --score-medium: #956400;
-  --score-medium-soft: #fbf3db;
-  --score-low: #9f2f2d;
-  --score-low-soft: #fdebec;
+  /* Map marks (validated with the dataviz palette script) */
+  --map-open: #17805a;
+  --map-rest: #8a968f;
+  --map-zone: #fdf0cd;
 
-  /* Code surfaces — stay dark in both themes */
   --code: #0d1117;
   --code-foreground: #e6edf3;
   --code-border: #232a33;
 
-  /* Elevation — overlays only, tinted to the ink rather than pure black */
-  --shadow-overlay: 0 18px 40px -24px rgb(21 24 29 / 0.35);
+  --shadow-overlay: 0 16px 40px -16px rgb(18 33 27 / 0.32);
 
-  /* Motion */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --duration-fast: 120ms;
-  --duration-base: 200ms;
+  --duration-base: 180ms;
 
-  /* Layering */
   --z-sticky: 30;
   --z-overlay: 40;
   --z-modal: 50;
   --z-popover: 60;
   --z-toast: 70;
 
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #0e1013;
-  --foreground: #e6e9ee;
-  --surface: #16191e;
-  --surface-muted: #1d2127;
-  --surface-sunken: #111317;
-  --card: #16191e;
-  --card-foreground: #e6e9ee;
-  --popover: #1a1e24;
-  --popover-foreground: #e6e9ee;
+  --background: #0d1411;
+  --foreground: #e3ebe7;
+  --surface: #141d19;
+  --surface-muted: #1f2b25;
+  --surface-sunken: #0f1714;
+  --card: #141d19;
+  --card-foreground: #e3ebe7;
+  --popover: #19241f;
+  --popover-foreground: #e3ebe7;
 
-  --primary: #e6e9ee;
-  --primary-foreground: #12151a;
-  --primary-hover: #c9ced6;
-  --signal: #6ba6e8;
-  --signal-foreground: #0b1520;
-  --signal-soft: #16283c;
+  --rail: #0a2119;
+  --rail-foreground: #dbe8e1;
+  --rail-muted: #92b0a2;
+  --rail-hover: #133327;
+  --rail-border: #18392c;
 
-  --secondary: #22272f;
-  --secondary-foreground: #d3d8e0;
-  --muted: #22272f;
-  --muted-foreground: #98a2b3;
-  --accent: #22272f;
-  --accent-foreground: #e6e9ee;
-  --border: #272d36;
-  --border-strong: #39414c;
-  --input: #39414c;
-  --ring: #6ba6e8;
+  --primary: #84d1ac;
+  --primary-foreground: #06231a;
+  --primary-hover: #a0dec0;
+  --signal: #84d1ac;
+  --signal-foreground: #06231a;
+  --signal-soft: #17372a;
 
-  --destructive: #e08583;
-  --destructive-foreground: #1a0d0c;
+  --secondary: #1f2b25;
+  --secondary-foreground: #cfdbd5;
+  --muted: #1f2b25;
+  --muted-foreground: #9fb2a9;
+  --accent: #1f2b25;
+  --accent-foreground: #e3ebe7;
+  --border: #25322c;
+  --border-strong: #3b4d44;
+  --input: #667c71;
+  --ring: #84d1ac;
 
-  --success: #7fbb8a;
-  --success-soft: #16251a;
-  --warning: #d9b25f;
-  --warning-soft: #2a2312;
-  --danger: #e08583;
-  --danger-soft: #2c1919;
-  --info: #7db3df;
-  --info-soft: #152433;
+  --destructive: #ee9a92;
+  --destructive-foreground: #2b0a07;
 
-  --score-high: #7fbb8a;
-  --score-high-soft: #16251a;
-  --score-medium: #d9b25f;
-  --score-medium-soft: #2a2312;
-  --score-low: #e08583;
-  --score-low-soft: #2c1919;
+  --success: #84d1ac;
+  --success-soft: #17372a;
+  --warning: #ecc061;
+  --warning-soft: #33270c;
+  --danger: #ee9a92;
+  --danger-soft: #3a1a17;
+  --info: #8fc1e6;
+  --info-soft: #162b3a;
 
-  --shadow-overlay: 0 18px 40px -24px rgb(0 0 0 / 0.7);
+  --map-open: #3fae80;
+  --map-rest: #6f7d76;
+  --map-zone: #2a2412;
+
+  --shadow-overlay: 0 16px 40px -16px rgb(0 0 0 / 0.75);
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
   --color-background: var(--background);
@@ -157,6 +156,13 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-rail: var(--rail);
+  --color-rail-foreground: var(--rail-foreground);
+  --color-rail-muted: var(--rail-muted);
+  --color-rail-hover: var(--rail-hover);
+  --color-rail-border: var(--rail-border);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
@@ -175,7 +181,6 @@
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
-
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -184,14 +189,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-
-  --color-score-high: var(--score-high);
-  --color-score-high-soft: var(--score-high-soft);
-  --color-score-medium: var(--score-medium);
-  --color-score-medium-soft: var(--score-medium-soft);
-  --color-score-low: var(--score-low);
-  --color-score-low-soft: var(--score-low-soft);
-
+  --color-map-open: var(--map-open);
+  --color-map-rest: var(--map-rest);
+  --color-map-zone: var(--map-zone);
   --color-code: var(--code);
   --color-code-foreground: var(--code-foreground);
   --color-code-border: var(--code-border);
@@ -202,11 +202,13 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   --shadow-overlay: var(--shadow-overlay);
+  --ease-out: var(--ease-out);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-color: var(--border-strong) transparent;
   }
 
   html {
@@ -216,8 +218,8 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
-    font-feature-settings: "cv11";
-    text-rendering: optimizeLegibility;
+    caret-color: var(--signal);
+    accent-color: var(--signal);
   }
 
   code,
@@ -227,10 +229,26 @@
     font-family: var(--font-mono);
   }
 
+  /* Not on body: this face also widens periods and commas in tabular mode. */
+  table,
+  dd {
+    font-variant-numeric: tabular-nums;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  button:not(:disabled),
+  [role="button"],
+  summary,
+  select {
+    cursor: pointer;
+  }
+
   h1,
   h2,
-  h3,
-  h4 {
+  h3 {
     text-wrap: balance;
   }
 
@@ -239,39 +257,79 @@
   }
 
   ::selection {
-    background: var(--signal-soft);
-    color: var(--foreground);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+    background: var(--highlight);
+    color: var(--highlight-foreground);
   }
 }
 
-@keyframes rise-in {
+/* Popovers and dialogs. Origin comes from Radix; exits are quicker than entrances. */
+@keyframes overlay-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    scale: 0.97;
   }
+}
+
+@keyframes overlay-out {
   to {
-    opacity: 1;
-    transform: none;
+    opacity: 0;
+    scale: 0.98;
   }
 }
 
-.route-enter {
-  animation: rise-in var(--duration-base) var(--ease-out) both;
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@utility overlay-motion {
+  &[data-state="open"],
+  &[data-state="delayed-open"] {
+    animation: overlay-in var(--duration-base) var(--ease-out);
+  }
+
+  &[data-state="closed"] {
+    animation: overlay-out var(--duration-fast) var(--ease-out) forwards;
+  }
+}
+
+@utility backdrop-motion {
+  &[data-state="open"] {
+    animation: fade-in var(--duration-base) var(--ease-out);
+  }
+
+  &[data-state="closed"] {
+    animation: fade-out var(--duration-fast) var(--ease-out) forwards;
+  }
+}
+
+/* Reduced motion keeps fades and colour, and drops movement. */
 @media (prefers-reduced-motion: reduce) {
-  .route-enter {
+  .overlay-motion[data-state="open"],
+  .overlay-motion[data-state="delayed-open"] {
+    animation-name: fade-in;
+  }
+
+  .overlay-motion[data-state="closed"] {
+    animation-name: fade-out;
+  }
+
+  .animate-pulse {
     animation: none;
+  }
+
+  .animate-spin {
+    animation-duration: 2s;
+  }
+
+  button:active {
+    scale: none !important;
   }
 }

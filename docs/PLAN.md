@@ -2,7 +2,7 @@
 
 > Software Engineering Trend Intelligence & LinkedIn Content Manager
 > Local-first · Laravel 13 API + React 19 SPA · MySQL 8
-> **Last updated: Phase 12 + U1 (Signal Desk redesign)** — see
+> **Last updated: U2 (Open Ground redesign) + S1 (security hardening)** — see
 > `ARCHITECTURE.md` for logic details, `API.md` for endpoint reference,
 > `RUNBOOK.md` for daily operation, `COOKBOOK.md` for the nightly
 > post-generation workflow, and `frontend/DESIGN.md` for the UI system.
@@ -26,7 +26,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | Frontend | React 19 + Vite 8 + TypeScript + shadcn/ui + Tailwind v4 | Port 5173, proxies `/api` to :8000 |
 | Database | MySQL 8.0.46 local | DB `trend_discover`, least-privilege user `trend_app` |
 | Queue | Laravel **database queue driver** | No Redis dependency |
-| Auth | Sanctum personal access tokens, **hard 60-min expiry** | Open multi-user, auto-login after signup |
+| Auth | Sanctum: HttpOnly session cookie for the SPA, bearer tokens for other clients, **hard 60-min expiry** | First account owns the workspace; `AUTH_ALLOW_REGISTRATION` opens it to more (D29) |
 | AI layer | `AIProvider` interface → `OpenCodeGoProvider` + `MockProvider` | Phase 5 |
 | Images | ray.so-style local snippet renderer + AI-generated prompts | Phase 6; no paid image API |
 | Dev monitoring | Laravel Debugbar v4 (`--dev`) | Verified on every API call incl. JSON |
@@ -66,6 +66,8 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | D26 | One daily workflow + auto-cleanup + manual trend status + plain-language UI | `pipeline:run` (01:00) batches every source, then chains detection → scoring → cleanup, so only `schedule:work` + `queue:work` run; `CleanupOldTrendsJob` soft-deletes trends idle 2+ days (posts survive); `workflow_status` (draft/ready/posted) is manually set and excluded from the nightly picker; all technical labels renamed (Automation, Post Studio, Originality, Overexposure, Style/Voice, "… Tip" formats, etc.) via shared label modules |
 | D27 | Posted tracking for posts + fixed Library filters | Marking a post **Posted** (studio rows, library menu, editor bar, dashboard tile, and the copy-toast action) stamps `published_at`/`published_channel` and syncs the trend to Posted; unmarking restores Ready only when nothing else is published. Also fixed `GET /posts` ignoring the documented `filter[…]` params, which had silently disabled Library tab/status/style/search filtering |
 | D28 | Hashed unique keys + honest dispatch (fixes silent "Generate post") | `GeneratePostJob::uniqueId()` embedded the raw `style|voice|angle` user text; long angles pushed the lock key past `cache_locks.key` varchar(255), and Laravel's `DatabaseLock` swallowed the failed insert, dropping the dispatch behind a 202. Unique IDs are now hashed (`generate-{trend}-{md5(spec)}`), and `UniqueJobDispatcher` returns the real outcome so generate/regenerate answer **409** when an identical job is already queued |
+| D29 | Security hardening | Every account shares all data, so open registration gave strangers full access: it now closes after the first account. The bearer token moved from `localStorage` to an HttpOnly cookie with CSRF checks. Sign-in is limited per normalised email and per IP and takes equal time for unknown emails. All AI jobs honour the daily budget. Regression tests: `SecurityHardeningTest` |
+| D30 | "Open Ground" redesign (D25 superseded) | The UI now answers the product's question directly: a map of score against crowding. Pine and marigold, one typeface, side rail, docked inspectors, live preview beside the editor |
 
 ## 4. Progress Status
 
@@ -85,6 +87,8 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | P11 | Intelligent hashtags: bundled generation, editable chips, AI suggest/backfill, copy integration | ✅ complete |
 | P12 | Overview/Trends/Jobs/Settings/Auth refresh + model auto-discovery + YouTube expansion | ✅ complete |
 | U1 | "Signal Desk" UI redesign — tokens, shell, pages, a11y (`frontend/DESIGN.md`, D25) | ✅ complete |
+| S1 | Security hardening and dependency updates (D29) | ✅ complete |
+| U2 | "Open Ground" UI redesign (`frontend/DESIGN.md`, D30) | ✅ complete |
 | P13 | Publishing channel abstraction + settings toggles (optional) | ⬜ next |
 | P14 | Pest/Vitest tests, query profiling pass, hardening | ⬜ |
 

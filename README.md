@@ -47,7 +47,7 @@ Most trend feeds rank by popularity, so you mostly see what is already everywher
 
 | Page | What it is for |
 |---|---|
-| Overview | Daily post, metrics, recommendations and the queue |
+| Overview | Map of uncrowded topics, the daily post and the queue |
 | Trends | Scored trends, filters and review status |
 | Studio | Posts grouped by trend, variants per style |
 | Library | Search and manage posts by status |
@@ -99,6 +99,8 @@ npm run dev
 
 Open http://localhost:5173. The dev server proxies `/api` to `:8000`, and login sessions last 60 minutes.
 
+The first account you register owns the workspace, then registration closes. To let more people sign up, set `AUTH_ALLOW_REGISTRATION=true` in `backend/.env`.
+
 To run the scheduler, queue worker and dev server together:
 
 ```powershell
@@ -116,6 +118,15 @@ docs/       Architecture, API, runbook, cookbook and plan
 scripts/    start-stack.ps1 for local development
 ```
 
+## Security
+
+- **Sessions** - the browser gets an HttpOnly cookie with CSRF protection and never sees a token. Sessions end 60 minutes after sign-in.
+- **Accounts** - every account shares one workspace, so registration closes after the first one.
+- **Limits** - sign-in is limited per account and per IP, and AI endpoints to 20 requests a minute. The daily AI budget covers every AI job.
+- **Untrusted content** - feed and AI links are only ever rendered as http(s), and the built app ships a Content Security Policy.
+
+Before exposing the app beyond your machine: set `APP_DEBUG=false`, serve over HTTPS with `SESSION_SECURE_COOKIE=true`, set `FRONTEND_URL`, build the frontend with `VITE_ASSET_ORIGIN` set to the API origin, and send `X-Frame-Options: DENY` with the static files.
+
 ## Documentation
 
 - docs/ARCHITECTURE.md - pipeline, data model and design decisions
@@ -123,7 +134,7 @@ scripts/    start-stack.ps1 for local development
 - docs/RUNBOOK.md - daily operation and troubleshooting
 - docs/COOKBOOK.md - the nightly post workflow
 - docs/PLAN.md - roadmap, progress and decision log
-- frontend/DESIGN.md - the Signal Desk UI system
+- frontend/DESIGN.md - the Open Ground UI system
 
 ## Contributing
 

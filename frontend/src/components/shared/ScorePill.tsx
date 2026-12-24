@@ -4,21 +4,20 @@ import { cn } from '@/lib/utils'
 interface Props {
   score: number
   className?: string
-  /** Show the raw score instead of rounding (e.g. 75.35). */
-  precise?: boolean
 }
 
-/** Compact tier-colored score chip used across trends, studio and overview. */
-export function ScorePill({ score, className, precise = false }: Props) {
+/** Trend score tile. Darker pine means a higher score. */
+export function ScorePill({ score, className }: Props) {
   return (
     <span
+      title="Trend score out of 100"
       className={cn(
-        'inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums',
+        'inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-sm text-sm font-semibold tabular-nums',
         SCORE_TIER_CLASS[scoreTier(score)],
         className,
       )}
     >
-      {precise ? score : Math.round(score)}
+      {Math.round(score)}
     </span>
   )
 }

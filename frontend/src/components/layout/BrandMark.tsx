@@ -4,29 +4,18 @@ interface Props {
   className?: string
 }
 
-/**
- * Product mark: an ink tile carrying an ascending signal line with a live dot.
- * Grounded in the product — trend detection, not a generic letterform.
- */
+/** A crowded cluster and one marker standing on open ground. */
 export function BrandMark({ className }: Props) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground',
-        className,
-      )}
-    >
-      <svg viewBox="0 0 24 24" fill="none" className="size-3.5">
-        <path
-          d="M4 16.5 9 11l3.5 3L19 6.5"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="19" cy="6.5" r="2.6" fill="#0a66c2" />
-      </svg>
-    </span>
+    <svg viewBox="0 0 24 24" aria-hidden className={cn('size-7 shrink-0', className)}>
+      <rect width="24" height="24" rx="6" fill="var(--rail-hover)" />
+      <g fill="#aac4b8">
+        <circle cx="15.2" cy="17.6" r="1.7" />
+        <circle cx="19" cy="15.6" r="1.7" />
+        <circle cx="19" cy="19.4" r="1.7" />
+        <circle cx="14.6" cy="13.6" r="1.7" />
+      </g>
+      <circle cx="7.6" cy="7.6" r="3.4" fill="#f2b632" />
+    </svg>
   )
 }

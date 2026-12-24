@@ -7,11 +7,10 @@ import {
   CircleNotchIcon,
   PlayIcon,
   PulseIcon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -47,7 +46,7 @@ const JOB_LABELS: Record<string, string> = {
 }
 
 const JOB_STATUS: Record<string, { label: string; className: string }> = {
-  success: { label: 'Succeeded', className: 'bg-success-soft text-success' },
+  success: { label: 'Done', className: 'bg-success-soft text-success' },
   running: { label: 'Running', className: 'bg-info-soft text-info' },
   failed: { label: 'Failed', className: 'bg-danger-soft text-danger' },
   queued: { label: 'Queued', className: 'bg-surface-muted text-muted-foreground' },
@@ -83,7 +82,7 @@ export function JobsPage() {
   const load = useCallback(() => {
     api<{ data: JobRun[] }>('/jobs')
       .then(({ data }) => setRuns(data))
-      .catch(() => toast.error('Failed to load job runs.'))
+      .catch(() => toast.error('Could not refresh the runs.', { id: 'jobs-load' }))
   }, [])
 
   useEffect(() => {
@@ -91,7 +90,7 @@ export function JobsPage() {
 
     if (!autoRefresh) return
 
-    const timer = setInterval(load, 5000)
+    const timer = setInterval(() => !document.hidden && load(), 5000)
     return () => clearInterval(timer)
   }, [load, autoRefresh])
 
@@ -100,7 +99,7 @@ export function JobsPage() {
 
     runDetection()
       .then(() => {
-        toast.success('Trend search queued — new runs will appear below.')
+        toast.success('Trend search queued. New runs appear below.')
         setTimeout(load, 1500)
       })
       .catch(() => toast.error('Could not queue the trend search.'))
@@ -127,15 +126,15 @@ export function JobsPage() {
   const filtered = runs?.filter((run) => (tab === 'all' ? true : run.status === tab)) ?? []
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Automation"
-        description="Every background run — fetching, finding trends, scoring and generating — with durations, failures and logs."
+        description="Background runs that fetch, group, score and write. Open one to read its log."
         actions={
           <>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <label className="flex items-center gap-2 text-sm">
+              <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} />
               Auto-refresh
-              <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} className="scale-75" />
             </label>
             <Button variant="outline" size="sm" onClick={load}>
               <ArrowsClockwiseIcon className="size-3.5" />
@@ -162,8 +161,8 @@ export function JobsPage() {
         <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof TABS)[number])}>
           <TabsList>
             {TABS.map((t) => (
-              <TabsTrigger key={t} value={t} className="capitalize">
-                {t}
+              <TabsTrigger key={t} value={t}>
+                {t === 'all' ? 'All' : JOB_STATUS[t].label}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -175,48 +174,44 @@ export function JobsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={PulseIcon}
-          title={`No ${tab === 'all' ? '' : `${tab} `}runs`}
-          description="Runs appear here as fetching, trend finding, scoring and generation execute."
+          title={tab === 'all' ? 'No runs yet' : `No runs marked ${JOB_STATUS[tab].label.toLowerCase()}`}
+          description="Press Find new trends, or wait for the daily run at 01:00."
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
-                  <th className="px-4 py-2.5 font-medium">Run</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 font-medium">Duration</th>
-                  <th className="px-4 py-2.5 font-medium">Started</th>
-                  <th className="px-4 py-2.5 font-medium">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((run) => {
-                  const status = JOB_STATUS[run.status] ?? {
-                    label: run.status,
-                    className: 'bg-surface-muted text-muted-foreground',
-                  }
-
-                  return (
-                    <JobRow
-                      key={run.id}
-                      run={run}
-                      status={status}
-                      expanded={expanded === run.id}
-                      logLines={logLines}
-                      onToggle={() => toggleRow(run)}
-                    />
-                  )
-                })}
-              </tbody>
-            </table>
-          </CardContent>
+        <Card className="gap-0 divide-y divide-border overflow-hidden p-0">
+          <div
+            aria-hidden
+            className={cn(ROW_GRID, 'bg-surface-muted py-2 text-xs font-medium text-muted-foreground max-md:hidden')}
+          >
+            <span className="pl-7">Run</span>
+            <span>Status</span>
+            <span className="text-right">Took</span>
+            <span className="text-right">Started</span>
+            <span>Result</span>
+          </div>
+          {filtered.map((run) => (
+            <JobRow
+              key={run.id}
+              run={run}
+              status={
+                JOB_STATUS[run.status] ?? {
+                  label: run.status,
+                  className: 'bg-surface-muted text-muted-foreground',
+                }
+              }
+              expanded={expanded === run.id}
+              logLines={logLines}
+              onToggle={() => toggleRow(run)}
+            />
+          ))}
         </Card>
       )}
     </div>
   )
 }
+
+const ROW_GRID =
+  'grid items-center gap-x-6 px-4 md:grid-cols-[minmax(0,1.3fr)_5rem_5rem_6rem_minmax(0,1.6fr)]'
 
 interface JobRowProps {
   run: JobRun
@@ -227,89 +222,71 @@ interface JobRowProps {
 }
 
 function JobRow({ run, status, expanded, logLines, onToggle }: JobRowProps) {
+  const Caret = expanded ? CaretDownIcon : CaretRightIcon
+
   return (
-    <>
-      <tr
+    <div>
+      <button
+        type="button"
         onClick={onToggle}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            onToggle()
-          }
-        }}
-        tabIndex={0}
         aria-expanded={expanded}
-        className="cursor-pointer border-b border-border align-top transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:bg-surface-muted/60 focus-visible:outline-none"
+        className={cn(
+          ROW_GRID,
+          'w-full grid-cols-[minmax(0,1fr)_auto] gap-y-1 py-2.5 text-left text-sm transition-colors duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
+        )}
       >
-        <td className="px-4 py-2.5">
-          <span className="mr-1.5 inline-flex w-3 align-middle text-muted-foreground">
-            {expanded ? (
-              <CaretDownIcon className="size-3.5" />
-            ) : (
-              <CaretRightIcon className="size-3.5" />
-            )}
-          </span>
-          <span className="text-xs font-medium">{jobLabel(run.job_class)}</span>
+        <span className="flex min-w-0 items-center gap-3 font-medium">
+          <Caret className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">{jobLabel(run.job_class)}</span>
           {run.attempts > 1 ? (
-            <Badge variant="outline" className="ml-2 px-1 py-0 text-[10px]">
+            <span className="shrink-0 text-xs font-normal text-muted-foreground">
               attempt {run.attempts}
-            </Badge>
-          ) : null}
-        </td>
-        <td className="px-4 py-2.5">
-          <span
-            className={cn(
-              'whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] uppercase',
-              status.className,
-            )}
-          >
-            {status.label}
-          </span>
-        </td>
-        <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{formatDuration(run.duration_ms)}</td>
-        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
-          {run.started_at ? new Date(run.started_at).toLocaleTimeString() : '—'}
-        </td>
-        <td className="max-w-md px-4 py-2.5 text-xs">
-          {run.status === 'failed' && run.error ? (
-            <span className="line-clamp-2 text-danger" title={run.error}>
-              {run.error}
             </span>
+          ) : null}
+        </span>
+        <span
+          className={cn(
+            'w-fit rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
+            status.className,
+          )}
+        >
+          {status.label}
+        </span>
+        <span className="text-right max-md:hidden">{formatDuration(run.duration_ms)}</span>
+        <span className="text-right text-muted-foreground max-md:pl-7 max-md:text-left max-md:text-xs">
+          {run.started_at
+            ? new Date(run.started_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+            : '–'}
+        </span>
+        <span className="min-w-0 max-md:col-span-2 max-md:pl-7">
+          {run.status === 'failed' && run.error ? (
+            <span className="line-clamp-2 text-danger">{run.error}</span>
           ) : run.meta ? (
             <MetaSummary meta={run.meta} />
-          ) : (
-            '—'
-          )}
-        </td>
-      </tr>
+          ) : null}
+        </span>
+      </button>
+
       {expanded ? (
-        <tr className="border-b border-border bg-surface-muted/40 last:border-0">
-          <td colSpan={5} className="px-6 py-3">
-            <p className="mb-1.5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-              Run log — #{run.id}
-            </p>
-            {logLines === null ? (
-              <p className="text-xs italic text-muted-foreground">Reading log…</p>
-            ) : logLines.length === 0 ? (
-              <p className="text-xs italic text-muted-foreground">
-                No structured events recorded for this run.
-              </p>
-            ) : (
-              <CodeBlock
-                code={logLines.join('\n')}
-                maxHeightClass="max-h-56"
-                className="bg-background"
-              />
-            )}
-          </td>
-        </tr>
+        <div className="px-4 pt-1 pb-4 pl-11">
+          {run.status === 'failed' && run.error ? (
+            <p className="mb-3 text-sm [overflow-wrap:anywhere] text-danger">{run.error}</p>
+          ) : null}
+          {logLines === null ? (
+            <p className="text-sm text-muted-foreground">Reading the log…</p>
+          ) : logLines.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Run {run.id} wrote no log lines.</p>
+          ) : (
+            <CodeBlock code={logLines.join('\n')} maxHeightClass="max-h-64" />
+          )}
+        </div>
       ) : null}
-    </>
+    </div>
   )
 }
 
 function formatDuration(ms: number | null): string {
-  if (ms === null) return '—'
+  if (ms === null) return '–'
   if (ms >= 60_000) return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`
   if (ms >= 1000) return `${(ms / 1000).toFixed(1)}s`
 
@@ -320,7 +297,7 @@ function MetaSummary({ meta }: { meta: Record<string, unknown> }) {
   const interesting = [
     meta.fetched !== undefined ? `fetched ${meta.fetched}` : null,
     meta.inserted !== undefined ? `inserted ${meta.inserted}` : null,
-    meta.duplicates_skipped !== undefined ? `dupes ${meta.duplicates_skipped}` : null,
+    meta.duplicates_skipped !== undefined ? `duplicates ${meta.duplicates_skipped}` : null,
     meta.trends_touched !== undefined ? `trends ${meta.trends_touched}` : null,
     meta.post_id !== undefined ? `post #${meta.post_id}` : null,
     meta.quality !== undefined ? `quality ${Math.round(Number(meta.quality))}` : null,
@@ -328,5 +305,5 @@ function MetaSummary({ meta }: { meta: Record<string, unknown> }) {
     meta.routed_to ?? null,
   ].filter(Boolean)
 
-  return <span className="font-mono text-muted-foreground">{interesting.join(', ') || '—'}</span>
+  return <span className="text-muted-foreground">{interesting.join(', ')}</span>
 }

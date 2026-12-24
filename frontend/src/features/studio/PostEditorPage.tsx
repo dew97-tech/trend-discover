@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
@@ -8,27 +8,27 @@ import {
   CircleNotchIcon,
   CopyIcon,
   FloppyDiskIcon,
-  HashIcon,
   MagicWandIcon,
   PlusIcon,
   SparkleIcon,
   TrashIcon,
   XIcon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Field } from '@/components/shared/Field'
 import { HelpTip } from '@/components/shared/HelpTip'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { contentFormatLabel } from '@/lib/content-formats'
+import { clearDraft, readDraft, writeDraft } from '@/lib/drafts'
+import { LINKEDIN_FOLD } from '@/lib/post-format'
+import { DESKTOP, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import {
   deletePost,
@@ -79,23 +79,74 @@ export function PostEditorPage() {
   const [deleting, setDeleting] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [revisionTarget, setRevisionTarget] = useState<RevisionTarget | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const isDesktop = useMediaQuery(DESKTOP)
+  // Writing sits beside the panel on desktop, so "Write" is only a tab on phones.
+  const panel: EditorTab = isDesktop && tab === 'write' ? 'preview' : tab
+
+  const show = useCallback((data: ContentPost) => {
+    setTitle(data.title ?? '')
+    setHook(data.hook ?? '')
+    setBody(data.body)
+    setHashtags(data.hashtags ?? [])
+  }, [])
 
   useEffect(() => {
     if (!id) return
 
+    let current = true
     setPost(null)
     setDirty(false)
+    setLoadFailed(false)
 
     fetchPost(Number(id))
-      .then(({ data }: { data: ContentPost }) => {
+      .then(({ data }) => {
+        if (!current) return
         setPost(data)
-        setTitle(data.title ?? '')
-        setHook(data.hook ?? '')
-        setBody(data.body)
-        setHashtags(data.hashtags ?? [])
+
+        const draft = readDraft(data.id)
+        if (!draft) {
+          show(data)
+          return
+        }
+
+        show({ ...data, ...draft })
+        setDirty(true)
+        toast.info('Restored your unsaved edits.', {
+          action: {
+            label: 'Discard them',
+            onClick: () => {
+              clearDraft(data.id)
+              show(data)
+              setDirty(false)
+            },
+          },
+        })
       })
-      .catch(() => toast.error('Failed to load post.'))
-  }, [id])
+      .catch(() => current && setLoadFailed(true))
+
+    return () => {
+      current = false
+    }
+  }, [id, show])
+
+  // Unsaved text survives a reload, a closed tab or an expired session.
+  useEffect(() => {
+    if (post && dirty) writeDraft(post.id, { title, hook, body, hashtags })
+  }, [post, dirty, title, hook, body, hashtags])
+
+  const saveRef = useRef<() => void>(() => undefined)
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        saveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   // Sibling variants of the same trend — quick comparison/switching.
   useEffect(() => {
@@ -123,9 +174,10 @@ export function PostEditorPage() {
         setPost({ ...data, trend: post.trend })
         setHashtags(data.hashtags ?? hashtags)
         setDirty(false)
-        toast.success('Saved — new version created.')
+        clearDraft(post.id)
+        toast.success('Saved as a new version.')
       })
-      .catch(() => toast.error('Save failed.'))
+      .catch((err: Error) => toast.error(`${err.message} Your edits are kept on this device.`))
       .finally(() => setSaving(false))
   }
 
@@ -146,10 +198,11 @@ export function PostEditorPage() {
       setPost({ ...data, trend: post.trend })
       setHashtags(data.hashtags ?? hashtags)
       setDirty(false)
+      clearDraft(post.id)
 
       return true
     } catch {
-      toast.error('Could not save your edits before suggesting — try again.')
+      toast.error('Could not save your edits first. Try again.')
 
       return false
     }
@@ -157,11 +210,9 @@ export function PostEditorPage() {
 
   function handleRevisionApplied(updated: ContentPost) {
     setPost({ ...updated, trend: post?.trend })
-    setTitle(updated.title ?? '')
-    setHook(updated.hook ?? '')
-    setBody(updated.body)
-    setHashtags(updated.hashtags ?? [])
+    show(updated)
     setDirty(false)
+    clearDraft(updated.id)
   }
 
   function handleRegenerate() {
@@ -170,8 +221,8 @@ export function PostEditorPage() {
 
     regeneratePost(post.id)
       .then(() => {
-        toast.info('New generation queued — it will appear as another post in Post Studio.', {
-          action: { label: 'Open Post Studio', onClick: () => navigate('/studio') },
+        toast.info('New version queued. It will appear in Studio.', {
+          action: { label: 'Open Studio', onClick: () => navigate('/studio') },
         })
       })
       .catch((err: unknown) =>
@@ -195,14 +246,20 @@ export function PostEditorPage() {
   async function handleCopy() {
     if (!post) return
 
-    await navigator.clipboard.writeText(copyText)
+    try {
+      await navigator.clipboard.writeText(copyText)
+    } catch {
+      toast.error('The browser blocked the clipboard. Turn on Raw text in the preview and copy it there.')
+      return
+    }
+
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
 
     const message =
       includeHashtags && hashtags.length > 0
-        ? 'Copied with hashtags — paste into LinkedIn.'
-        : 'Copied — paste into LinkedIn.'
+        ? 'Copied with hashtags. Paste it into LinkedIn.'
+        : 'Copied. Paste it into LinkedIn.'
 
     toast.success(
       message,
@@ -270,11 +327,11 @@ export function PostEditorPage() {
                 setHashtags(data.hashtags ?? [])
                 setPost((prev) => (prev ? { ...prev, hashtags: data.hashtags } : prev))
                 setSuggestingTags(false)
-                toast.success('Hashtags ready — review and save.')
+                toast.success('Hashtags ready. Review them, then save.')
               } else if (Date.now() - startedAt > 45_000) {
                 clearInterval(timer)
                 setSuggestingTags(false)
-                toast.error('Still working — check again in a moment.')
+                toast.error('Still working. Check again in a moment.')
               }
             })
             .catch(() => {
@@ -289,10 +346,30 @@ export function PostEditorPage() {
       })
   }
 
+  saveRef.current = () => {
+    if (dirty && !saving) handleSave()
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="mx-auto flex max-w-[1280px] flex-col items-start gap-4 px-4 py-10 sm:px-8">
+        <h1 className="text-2xl font-bold tracking-tight">This post could not be loaded</h1>
+        <p className="text-sm text-muted-foreground">It may have been deleted, or the server is unreachable.</p>
+        <Button asChild size="sm">
+          <Link to="/studio">Back to Studio</Link>
+        </Button>
+      </div>
+    )
+  }
+
   if (!post) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <CircleNotchIcon className="size-5 animate-spin text-muted-foreground" />
+      <div aria-busy className="mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-8 sm:py-8">
+        <Skeleton className="h-8 w-2/3" />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Skeleton className="h-96" />
+          <Skeleton className="h-96 max-lg:hidden" />
+        </div>
       </div>
     )
   }
@@ -301,79 +378,95 @@ export function PostEditorPage() {
   const issues = post.quality_breakdown?.issues ?? []
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-6 px-4 pt-8 pb-4 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/studio')}>
+    <div className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-8">
+      <header className="space-y-3">
+        <Link
+          to="/studio"
+          className="inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
           <ArrowLeftIcon className="size-4" />
-          Post Studio
-        </Button>
-        <div className="flex items-center gap-2">
-          <StatusBadge status={post.status} />
-          <Badge variant="outline" className="font-normal">
-            {contentFormatLabel(post.format)}
-          </Badge>
+          Studio
+        </Link>
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+          <h1 className="line-clamp-2 min-w-0 flex-1 basis-80 text-2xl leading-tight font-bold tracking-tight">
+            {title || hook || 'Untitled post'}
+          </h1>
+          <StatusBadge status={post.status} className="mt-1.5" />
         </div>
-      </div>
+        <p className="text-sm text-muted-foreground">
+          {contentFormatLabel(post.format)}, {post.tone}
+          {post.angle ? `, ${post.angle}` : ''}. Version {post.version_count ?? 1}
+          {post.trend ? (
+            <>
+              {' '}
+              from{' '}
+              <Link to={`/trends?trend=${post.trend.id}`} className="font-medium text-signal underline">
+                {post.trend.title}
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </header>
 
-      <div className="space-y-2">
-        <h1 className="font-serif text-2xl font-medium tracking-tight">
-          {title || hook || 'Untitled post'}
-        </h1>
-        {post.trend ? (
-          <p className="text-sm text-muted-foreground">
-            From trend:{' '}
-            <Link to="/trends" className="text-signal hover:underline">
-              {post.trend.title}
-            </Link>{' '}
-            · {post.tone}
-            {post.angle ? ` · ${post.angle}` : ''} · v{post.version_count ?? 1}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Post switcher — all posts generated from this trend */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {siblings.map((sibling) => {
-          const active = sibling.id === post.id
-
-          return (
-            <button
-              key={sibling.id}
-              type="button"
-              onClick={() => !active && navigate(`/studio/${sibling.id}`)}
-              className={cn(
-                'rounded-sm border px-2.5 py-1 text-xs transition-colors duration-150',
-                active
-                  ? 'border-border-strong bg-surface-muted font-medium text-foreground'
-                  : 'border-border text-muted-foreground hover:border-border-strong hover:text-foreground',
-              )}
-              title={sibling.hook ?? sibling.title ?? undefined}
-            >
-              {contentFormatLabel(sibling.format)} · {sibling.tone}
-              {sibling.angle ? ` · ${sibling.angle}` : ''}
-            </button>
-          )
-        })}
-        <Button variant="ghost" size="xs" onClick={() => setPickerOpen(true)}>
-          <PlusIcon className="size-3" />
-          Generate another post
+      {/* Every post written from this trend */}
+      <nav aria-label="Posts from the same trend" className="mt-4 flex flex-wrap items-center gap-1.5">
+        {siblings.length > 1
+          ? siblings.map((sibling) => (
+              <Link
+                key={sibling.id}
+                to={`/studio/${sibling.id}`}
+                aria-current={sibling.id === post.id ? 'page' : undefined}
+                title={sibling.hook ?? sibling.title ?? undefined}
+                className={cn(
+                  'flex h-8 items-center rounded-md border px-3 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  sibling.id === post.id
+                    ? 'border-transparent bg-signal-soft font-medium text-signal'
+                    : 'border-border text-muted-foreground hover:border-border-strong hover:text-foreground',
+                )}
+              >
+                {contentFormatLabel(sibling.format)}, {sibling.tone}
+              </Link>
+            ))
+          : null}
+        <Button variant="ghost" size="sm" onClick={() => setPickerOpen(true)}>
+          <PlusIcon className="size-4" />
+          Write another
         </Button>
-      </div>
+      </nav>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as EditorTab)}>
-        <TabsList className="grid w-full max-w-md grid-cols-4">
-          <TabsTrigger value="write">Write</TabsTrigger>
-          <TabsTrigger value="preview">Preview</TabsTrigger>
-          <TabsTrigger value="quality">Quality</TabsTrigger>
-          <TabsTrigger value="visuals">Visuals</TabsTrigger>
-        </TabsList>
+      <div className="mt-5 grid grid-cols-1 items-start gap-x-8 gap-y-4 pb-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+        <Tabs
+          value={panel}
+          onValueChange={(v) => setTab(v as EditorTab)}
+          className="lg:col-start-2 lg:row-start-1"
+        >
+          <TabsList className="w-full">
+            <TabsTrigger value="write" className="lg:hidden">
+              Write
+            </TabsTrigger>
+            <TabsTrigger value="preview">Preview</TabsTrigger>
+            <TabsTrigger value="quality">
+              Quality
+              {post.quality_score !== null ? (
+                <span className="text-xs text-muted-foreground">{Math.round(post.quality_score)}</span>
+              ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="visuals">Visuals</TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-        {/* ── Write ─────────────────────────────────────────── */}
-        <TabsContent value="write" className="space-y-4 pt-2">
+        {/* Write */}
+        <section
+          aria-label="Write"
+          className={cn(
+            'space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1',
+            panel !== 'write' && 'max-lg:hidden',
+          )}
+        >
           <Field
             label="Internal title"
             htmlFor="post-title"
-            help="Never published — it only labels this post inside the app."
+            help="Never published. It only labels this post inside the app."
           >
             <Textarea
               id="post-title"
@@ -390,7 +483,11 @@ export function PostEditorPage() {
             label="Hook"
             htmlFor="post-hook"
             help="First line of the post. LinkedIn truncates around 210 characters with “see more”."
-            hint={`${hook.length} characters`}
+            hint={
+              hook.length > LINKEDIN_FOLD
+                ? `${hook.length} characters. LinkedIn hides everything after about ${LINKEDIN_FOLD}.`
+                : `${hook.length} characters`
+            }
             action={
               <Button
                 variant="outline"
@@ -398,7 +495,7 @@ export function PostEditorPage() {
                 onClick={() => setRevisionTarget(revisionTarget === 'hook' ? null : 'hook')}
               >
                 <MagicWandIcon className="size-3" />
-                Suggest improvement
+                Suggest a fix
               </Button>
             }
           >
@@ -425,7 +522,7 @@ export function PostEditorPage() {
           <Field
             label="Body"
             htmlFor="post-body"
-            help="The post content. The hook above is published as its first line — don't repeat it here. LinkedIn allows up to 3000 characters; 900–1600 performs best."
+            help="The post content. The hook is published as its first line, so don't repeat it here. LinkedIn allows up to 3000 characters."
             hint={
               <span
                 className={cn(
@@ -442,7 +539,7 @@ export function PostEditorPage() {
                 onClick={() => setRevisionTarget(revisionTarget === 'body' ? null : 'body')}
               >
                 <MagicWandIcon className="size-3" />
-                Suggest improvement
+                Suggest a fix
               </Button>
             }
           >
@@ -453,7 +550,8 @@ export function PostEditorPage() {
                 setBody(e.target.value)
                 setDirty(true)
               }}
-              rows={14}
+              rows={16}
+              className="text-base leading-relaxed"
             />
             {revisionTarget === 'body' ? (
               <RevisionPanel
@@ -469,20 +567,20 @@ export function PostEditorPage() {
           <Field
             label="Hashtags"
             help="3–5 focused tags outperform generic ones. Click a tag to remove it."
-            hint={`${hashtags.length} of 8 — Copied posts include them at the end.`}
+            hint={`${hashtags.length} of 8. Copied posts include them at the end.`}
           >
             <div className="space-y-2">
               <div className="flex flex-wrap gap-1.5">
                 {hashtags.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1 rounded-sm border border-border bg-surface-muted px-2 py-0.5 font-mono text-xs text-foreground"
+                    className="inline-flex items-center gap-1 rounded-sm border border-border bg-surface-muted py-0.5 pr-1 pl-2 text-sm"
                   >
                     #{tag}
                     <button
                       type="button"
                       aria-label={`Remove #${tag}`}
-                      className="rounded-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+                      className="rounded-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       onClick={() => removeTag(tag)}
                     >
                       <XIcon className="size-3" />
@@ -491,7 +589,7 @@ export function PostEditorPage() {
                 ))}
                 {hashtags.length === 0 ? (
                   <span className="text-xs text-muted-foreground">
-                    No hashtags yet — add up to 8.
+                    No hashtags yet.
                   </span>
                 ) : null}
               </div>
@@ -508,7 +606,7 @@ export function PostEditorPage() {
                   placeholder="Add a tag and press Enter"
                   aria-label="Add a hashtag"
                   spellCheck={false}
-                  className="h-8 max-w-56 text-sm"
+                  className="h-8 min-w-40 flex-1"
                 />
                 <Button
                   variant="outline"
@@ -534,91 +632,73 @@ export function PostEditorPage() {
               </div>
             </div>
           </Field>
-        </TabsContent>
+        </section>
 
-        {/* ── Preview ───────────────────────────────────────── */}
-        <TabsContent value="preview" className="pt-2">
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">LinkedIn preview</p>
-                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <HashIcon className="size-3" />
-                  Include hashtags
-                  <Switch
-                    checked={includeHashtags}
-                    onCheckedChange={setIncludeHashtags}
-                    className="scale-75"
-                  />
-                </label>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <PostBodyPreview
-                hook={hook}
-                body={body}
-                hashtags={hashtags}
-                includeHashtags={includeHashtags}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
+        <section
+          aria-label="Check"
+          className={cn('min-w-0 lg:col-start-2 lg:row-start-2', panel === 'write' && 'hidden')}
+        >
+          {panel === 'preview' ? (
+            <PostBodyPreview
+              hook={hook}
+              body={body}
+              hashtags={hashtags}
+              includeHashtags={includeHashtags}
+              onIncludeHashtagsChange={setIncludeHashtags}
+            />
+          ) : null}
 
-        {/* ── Quality ───────────────────────────────────────── */}
-        <TabsContent value="quality" className="pt-2">
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">
+          {panel === 'quality' ? (
+            <div className="space-y-5 rounded-lg border border-border bg-card p-5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
                   Quality check
-                  <HelpTip
-                    className="ml-1.5"
-                    text="Overall quality from six dimensions plus automatic checks. 80+ is ready to post, 60–79 needs a quick review."
-                  />
+                  <HelpTip text="Six dimensions plus automatic checks. 80 and up is ready to post, 60 to 79 needs one read." />
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  <span className="text-2xl font-bold text-foreground">
+                    {post.quality_score !== null ? Math.round(post.quality_score) : '–'}
+                  </span>{' '}
+                  out of 100
                 </p>
-                <span className="font-mono text-lg font-semibold tabular-nums">
-                  {post.quality_score !== null ? Math.round(post.quality_score) : '—'}
-                  <span className="font-sans text-xs font-normal text-muted-foreground">/100</span>
-                </span>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {QUALITY_DIMENSIONS.map(([key, label, help]) => (
-                <div key={key} className="flex items-center gap-2">
-                  <span className="flex w-36 shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                    {label}
-                    <HelpTip text={help} />
-                  </span>
-                  <Progress value={dimensions[key] ?? 0} className="h-1.5 min-w-0 flex-1" />
-                  <span className="w-7 shrink-0 text-right font-mono text-xs tabular-nums">
-                    {Math.round(dimensions[key] ?? 0)}
-                  </span>
-                </div>
-              ))}
+              <dl className="space-y-2.5">
+                {QUALITY_DIMENSIONS.map(([key, label, help]) => (
+                  <div key={key} className="flex items-center gap-3">
+                    <dt className="flex w-40 shrink-0 items-center gap-1 text-sm text-muted-foreground">
+                      {label}
+                      <HelpTip text={help} />
+                    </dt>
+                    <dd className="flex min-w-0 flex-1 items-center gap-3">
+                      <Progress value={dimensions[key] ?? 0} aria-label={label} className="min-w-0 flex-1" />
+                      <span className="w-7 text-right text-sm">{Math.round(dimensions[key] ?? 0)}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="border-t border-border pt-4">
+                {issues.length > 0 ? (
+                  <>
+                    <h3 className="text-sm font-semibold">Fix before posting</h3>
+                    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm">
+                      {issues.map((issue, i) => (
+                        <li key={i}>{issue}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No issues flagged.</p>
+                )}
+              </div>
+            </div>
+          ) : null}
 
-              {issues.length > 0 ? (
-                <ul className="mt-3 list-disc space-y-1 border-t border-border pt-3 pl-4">
-                  {issues.map((issue: string, i: number) => (
-                    <li key={i} className="text-xs text-warning">
-                      {issue}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="border-t border-border pt-3 text-xs text-success">No issues flagged.</p>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* ── Visuals ───────────────────────────────────────── */}
-        <TabsContent value="visuals" className="pt-2">
-          <VisualPanel post={post} />
-        </TabsContent>
-      </Tabs>
+          {panel === 'visuals' ? <VisualPanel post={post} /> : null}
+        </section>
+      </div>
 
       {/* Sticky action bar */}
-      <div className="sticky bottom-0 z-[var(--z-sticky)] -mx-4 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-16 z-[var(--z-sticky)] -mx-4 flex items-center gap-2 overflow-x-auto border-t border-border bg-surface px-4 py-3 sm:-mx-8 sm:px-8 lg:bottom-0">
         <Button onClick={handleSave} disabled={saving || !dirty}>
           {saving ? (
             <CircleNotchIcon className="size-4 animate-spin" />
@@ -627,7 +707,7 @@ export function PostEditorPage() {
           ) : (
             <CheckIcon className="size-4" />
           )}
-          {dirty ? 'Save version' : 'Saved'}
+          {dirty ? 'Save' : 'Saved'}
         </Button>
         <Button variant="outline" onClick={handleCopy} disabled={copied}>
           {copied ? <CheckIcon className="size-4 text-success" /> : <CopyIcon className="size-4" />}
@@ -640,7 +720,7 @@ export function PostEditorPage() {
           </Button>
         ) : (
           <>
-            <span className="text-xs text-muted-foreground">
+            <span className="shrink-0 text-sm text-muted-foreground">
               Posted
               {post.published_at ? ` ${new Date(post.published_at).toLocaleDateString()}` : ''}
             </span>
@@ -653,10 +733,10 @@ export function PostEditorPage() {
           variant="outline"
           onClick={handleRegenerate}
           disabled={regenerating}
-          title="Queues a fresh AI draft with the same style, voice and angle — appears as another post"
+          title="Queues a fresh draft with the same style, voice and angle, as a separate post"
         >
           <ArrowsClockwiseIcon className={cn('size-4', regenerating && 'animate-spin')} />
-          Generate again
+          Rewrite
         </Button>
         <Button
           variant="ghost"

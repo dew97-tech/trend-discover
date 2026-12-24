@@ -16,7 +16,7 @@ export function StatusBadge({ status, className }: Props) {
       variant="secondary"
       title={meta.description || undefined}
       className={cn(
-        'border-transparent text-[10px] font-semibold tracking-[0.08em] uppercase',
+        'border-transparent text-xs font-medium',
         meta.className,
         className,
       )}

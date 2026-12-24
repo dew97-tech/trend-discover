@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { CircleNotchIcon } from '@phosphor-icons/react'
+import { CircleNotchIcon } from '@/lib/icons'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 export function ProtectedRoute() {
@@ -15,7 +15,7 @@ export function ProtectedRoute() {
   }
 
   if (!user) {
-    return <Navigate to="/login" state={{ redirect: location.pathname }} replace />
+    return <Navigate to="/login" state={{ redirect: location.pathname + location.search }} replace />
   }
 
   return <Outlet />

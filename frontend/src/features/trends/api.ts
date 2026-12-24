@@ -1,6 +1,16 @@
 import { api } from '@/lib/api'
 import type { Trend } from './types'
 
+/** Laravel resource collections put the cursor under `meta`. */
+interface CursorPage<T> {
+  data: T[]
+  meta: { next_cursor: string | null }
+}
+
+function flattenPage<T>({ data, meta }: CursorPage<T>): { data: T[]; next_cursor: string | null } {
+  return { data, next_cursor: meta.next_cursor }
+}
+
 export interface TrendFilters {
   search?: string
   category_id?: string
@@ -17,18 +27,22 @@ export interface PaginatedTrends {
   next_cursor: string | null
 }
 
-export function fetchTrends(filters: TrendFilters, cursor?: string | null): Promise<PaginatedTrends> {
+export function fetchTrends(
+  filters: TrendFilters,
+  cursor?: string | null,
+  perPage = 12,
+): Promise<PaginatedTrends> {
   const params = new URLSearchParams()
 
   Object.entries(filters).forEach(([key, value]) => {
     if (value) params.set(key, value)
   })
 
-  params.set('per_page', '12')
+  params.set('per_page', String(perPage))
 
   if (cursor) params.set('cursor', cursor)
 
-  return api<PaginatedTrends>(`/trends?${params.toString()}`)
+  return api<CursorPage<Trend>>(`/trends?${params.toString()}`).then(flattenPage)
 }
 
 export interface TrendDetail extends Trend {
@@ -224,7 +238,7 @@ export function fetchPosts(filters: ContentPostFilters = {}): Promise<PaginatedP
 
   if (cursor) params.set('cursor', cursor)
 
-  return api<PaginatedPosts>(`/posts?${params.toString()}`)
+  return api<CursorPage<ContentPost>>(`/posts?${params.toString()}`).then(flattenPage)
 }
 
 export function fetchPost(id: number): Promise<{ data: ContentPost }> {

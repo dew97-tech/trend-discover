@@ -1,31 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import {
-  CheckCircleIcon,
-  ClipboardIcon,
-  ClipboardTextIcon,
-  LightningIcon,
-  SparkleIcon,
-  TrendUpIcon,
-  WarningIcon,
-} from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { CrowdingTag } from '@/components/shared/CrowdingTag'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { HelpTip } from '@/components/shared/HelpTip'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { PostCard } from '@/components/shared/PostCard'
 import { ScorePill } from '@/components/shared/ScorePill'
 import { SectionHeader } from '@/components/shared/SectionHeader'
-import { StatTile } from '@/components/shared/StatTile'
 import { StatusBadge } from '@/components/shared/StatusBadge'
-import { contentFormatLabel } from '@/lib/content-formats'
-import { api } from '@/lib/api'
 import { FormatPickerDialog } from '@/features/trends/FormatPickerDialog'
-import { updatePostStatus } from '@/features/trends/api'
+import { fetchPosts, fetchTrends, updatePostStatus, type ContentPost } from '@/features/trends/api'
 import type { Trend } from '@/features/trends/types'
+import { api } from '@/lib/api'
+import { contentFormatLabel } from '@/lib/content-formats'
+import { CheckCircleIcon, CopyIcon, CrosshairIcon, SparkleIcon, WarningIcon } from '@/lib/icons'
+import { isOpenGround } from '@/lib/scores'
+import { OpenGroundMap } from './OpenGroundMap'
 
 interface TodayPost {
   id: number
@@ -37,7 +30,6 @@ interface TodayPost {
   status: string
   quality_score: number | null
   trend_title?: string | null
-  generated_at: string | null
   published_at?: string | null
 }
 
@@ -45,446 +37,322 @@ interface DashboardData {
   new_trends: number
   high_potential: number
   generated_posts: number
-  pending_review: number
   published: number
   queue_count: number
-  recent_items_7d: number
   failed_jobs_24h: number
   today_post: TodayPost | null
-  trending_now: Trend[]
-  recommended: Trend[]
   recent_content: Array<{
     id: number
     title: string | null
     hook: string | null
     status: string
     format: string
-    quality_score: number | null
-    trend_title?: string | null
-    updated_at: string | null
   }>
 }
 
-const STATS: Array<{
-  key: keyof DashboardData
-  label: string
-  help: string
-}> = [
-  {
-    key: 'new_trends',
-    label: 'New trends',
-    help: 'Trends discovered in the current collection window.',
-  },
-  {
-    key: 'high_potential',
-    label: 'High potential',
-    help: 'Active trends scoring 75 or higher — your best posting candidates.',
-  },
-  {
-    key: 'generated_posts',
-    label: 'Generated posts',
-    help: 'Every draft, variant and published post in the workspace.',
-  },
-  {
-    key: 'pending_review',
-    label: 'Pending review',
-    help: 'Posts in Review or Ready state waiting on your decision.',
-  },
-  {
-    key: 'published',
-    label: 'Published',
-    help: 'Posts you marked as published on LinkedIn.',
-  },
-]
+const WINDOW_DAYS = 14
+const REFRESH_MS = 15_000
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
+  const [trends, setTrends] = useState<Trend[] | null>(null)
+  const [waiting, setWaiting] = useState<ContentPost[] | null>(null)
   const [pickerTrend, setPickerTrend] = useState<Trend | null>(null)
-  const navigate = useNavigate()
 
   const load = useCallback(() => {
-    api<DashboardData>('/dashboard')
-      .then(setData)
-      .catch(() => toast.error('Failed to load the overview.'))
+    const from = new Date(Date.now() - WINDOW_DAYS * 86_400_000).toISOString()
+
+    Promise.all([
+      api<DashboardData>('/dashboard').then(setData),
+      fetchTrends({ from }, null, 50).then((res) => setTrends(res.data)),
+      fetchPosts({ status: 'review,ready', per_page: '5' }).then((res) => setWaiting(res.data)),
+    ]).catch(() =>
+      toast.error('Could not refresh the overview. Showing the last data loaded.', { id: 'overview' }),
+    )
   }, [])
 
   useEffect(() => {
     load()
-    const timer = setInterval(load, 15000)
+    const timer = setInterval(() => !document.hidden && load(), REFRESH_MS)
     return () => clearInterval(timer)
   }, [load])
 
-  const markPosted = useCallback(
-    async (post: TodayPost, status: string) => {
-      try {
-        const result = await updatePostStatus(post.id, status)
-        toast.success(result.message)
-        load()
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Status change failed.')
-      }
-    },
-    [load],
+  // The API returns trends by score, so the first open ones are the best.
+  const picks = useMemo(
+    () =>
+      (trends ?? [])
+        .filter((t) => isOpenGround(t.scores) && t.workflow_status !== 'posted')
+        .slice(0, 4),
+    [trends],
   )
 
-  const copyForLinkedIn = useCallback(
-    async (post: TodayPost) => {
-      const tags = (post.hashtags ?? []).map((t) => `#${t}`).join(' ')
-      const full = [post.hook?.trim(), post.body.trim()].filter(Boolean).join('\n\n')
-      const text = `${full}${tags ? `\n\n${tags}` : ''}`
+  async function setPostStatus(postId: number, status: string) {
+    try {
+      const result = await updatePostStatus(postId, status)
+      toast.success(result.message)
+      load()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Status change failed.')
+    }
+  }
 
-      try {
-        await navigator.clipboard.writeText(text)
-        toast.success(
-          'Copied — paste it into LinkedIn.',
-          post.status !== 'published'
-            ? {
-                action: {
-                  label: 'Mark as posted',
-                  onClick: () => void markPosted(post, 'published'),
-                },
-              }
-            : undefined,
-        )
-      } catch {
-        toast.error('Clipboard blocked by the browser. Copy from the Studio preview instead.')
-      }
-    },
-    [markPosted],
-  )
+  async function copyPost(post: TodayPost) {
+    const tags = post.hashtags.map((t) => `#${t}`).join(' ')
+    const text = [post.hook?.trim(), post.body.trim(), tags].filter(Boolean).join('\n\n')
+
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success(
+        'Copied. Paste it into LinkedIn.',
+        post.status !== 'published'
+          ? {
+              action: {
+                label: 'Mark as posted',
+                onClick: () => void setPostStatus(post.id, 'published'),
+              },
+            }
+          : undefined,
+      )
+    } catch {
+      toast.error('The browser blocked the clipboard. Open the post and copy it from the preview.')
+    }
+  }
+
+  const today = data?.today_post ?? null
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-10 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Overview"
-        description="Software engineering trends worth posting about — refreshed continuously."
+        description={
+          data ? (
+            <>
+              Tracking{' '}
+              <Link to="/trends?range=all" className="font-medium text-foreground underline decoration-border-strong hover:decoration-foreground">
+                {data.new_trends} trends
+              </Link>
+              , {data.high_potential} scoring 75 or higher.{' '}
+              <Link to="/library?tab=all" className="font-medium text-foreground underline decoration-border-strong hover:decoration-foreground">
+                {data.generated_posts} posts
+              </Link>{' '}
+              written, {data.published} published.
+            </>
+          ) : (
+            'Loading your workspace…'
+          )
+        }
       />
 
       {data && data.failed_jobs_24h > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
           <WarningIcon className="size-4 shrink-0" />
-          <span>
-            {data.failed_jobs_24h} pipeline job{data.failed_jobs_24h === 1 ? '' : 's'} failed in the
-            last 24 hours.
-          </span>
-          <Button asChild variant="outline" size="xs" className="ml-auto">
-            <Link to="/jobs">Open Jobs</Link>
-          </Button>
+          {data.failed_jobs_24h === 1
+            ? '1 background run failed in the last 24 hours.'
+            : `${data.failed_jobs_24h} background runs failed in the last 24 hours.`}
+          <Link to="/jobs?tab=failed" className="ml-auto font-medium underline">
+            See what failed
+          </Link>
         </div>
       ) : null}
 
-      {data?.today_post ? (
-        <section className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <Card className="gap-5 p-5">
           <SectionHeader
-            title="Today's post"
+            title="Where there is still room"
             help={
-              <HelpTip text="Generated overnight by posts:nightly from the most useful trend. Copy it straight into LinkedIn — hashtags included." />
+              <HelpTip text="Each dot is a trend from the last 14 days. Higher means a better score. Further left means fewer sources cover it. The marked zone holds topics scoring 55 or more with crowding under 25." />
             }
             actions={
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => data.today_post && copyForLinkedIn(data.today_post)}
-              >
-                <ClipboardIcon className="size-3.5" />
-                Copy for LinkedIn
-              </Button>
+              <Link to="/trends" className="text-sm font-medium text-signal hover:underline">
+                All trends
+              </Link>
             }
           />
-          <Card>
-            <CardContent className="space-y-4 pt-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <StatusBadge status={data.today_post.status} />
-                {data.today_post.published_at ? (
-                  <span>posted {new Date(data.today_post.published_at).toLocaleDateString()}</span>
-                ) : null}
-                <span className="font-mono">{contentFormatLabel(data.today_post.format)}</span>
-                <span aria-hidden>·</span>
-                <span className="font-mono tabular-nums">
-                  quality {Math.round(data.today_post.quality_score ?? 0)}
-                </span>
-                {data.today_post.generated_at ? (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span>from {new Date(data.today_post.generated_at).toLocaleString()}</span>
-                  </>
-                ) : null}
-              </div>
-              <p className="max-w-3xl font-serif text-xl leading-snug font-medium tracking-tight">
-                {data.today_post.hook || data.today_post.title}
-              </p>
-              <p className="line-clamp-5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                {data.today_post.body}
-              </p>
-              {data.today_post.hashtags.length > 0 ? (
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  {data.today_post.hashtags.map((tag) => (
-                    <span key={tag} className="font-mono text-xs text-muted-foreground">
-                      #{tag}
-                    </span>
+
+          {trends === null ? (
+            <Skeleton className="h-[375px]" />
+          ) : trends.length === 0 ? (
+            <EmptyState
+              icon={CrosshairIcon}
+              title="Nothing to map yet"
+              description="Collect from your sources first. New stories are grouped and scored, then plotted here."
+              action={
+                <Button asChild size="sm">
+                  <Link to="/jobs">Go to Automation</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <OpenGroundMap trends={trends} ranked={picks.map((t) => t.id)} />
+
+              {picks.length > 0 ? (
+                <ol className="divide-y divide-border border-t border-border">
+                  {picks.map((trend, index) => (
+                    <li key={trend.id} className="flex items-center gap-3 py-3 last:pb-0">
+                      <span
+                        aria-hidden
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-map-open text-xs font-bold text-white dark:text-[#06231a]"
+                      >
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          to={`/trends?trend=${trend.id}`}
+                          className="line-clamp-2 text-sm leading-snug font-medium hover:underline"
+                        >
+                          {trend.title}
+                        </Link>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                          {trend.category?.name ?? 'Uncategorized'}
+                          <CrowdingTag saturation={trend.scores.saturation} />
+                          {trend.has_post ? <span>Post exists</span> : null}
+                        </p>
+                      </div>
+                      <ScorePill score={trend.scores.trend} className="max-sm:hidden" />
+                      <Button size="sm" variant="outline" onClick={() => setPickerTrend(trend)}>
+                        <SparkleIcon className="size-4" />
+                        Write
+                      </Button>
+                    </li>
                   ))}
-                </div>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => data.today_post && copyForLinkedIn(data.today_post)}>
-                  <ClipboardIcon className="size-3.5" />
-                  Copy post
-                </Button>
-                {data.today_post.status !== 'published' ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      data.today_post && void markPosted(data.today_post, 'published')
-                    }
-                  >
-                    <CheckCircleIcon className="size-3.5" />
-                    Mark as posted
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => data.today_post && void markPosted(data.today_post, 'ready')}
-                  >
-                    Unmark as posted
-                  </Button>
-                )}
-                <Button asChild size="sm" variant="outline">
-                  <Link to={`/studio/${data.today_post.id}`}>Open in Post Studio</Link>
-                </Button>
-              </div>
-              {data.today_post.trend_title ? (
-                <p className="border-t border-border pt-3 text-xs text-muted-foreground">
-                  Trend: {data.today_post.trend_title}
+                </ol>
+              ) : (
+                <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+                  No trend is on open ground right now. The highest scoring ones are in{' '}
+                  <Link to="/trends" className="font-medium text-signal underline">
+                    Trends
+                  </Link>
+                  .
                 </p>
-              ) : null}
-            </CardContent>
-          </Card>
-        </section>
-      ) : null}
+              )}
+            </>
+          )}
+        </Card>
 
-      <section
-        aria-label="Workspace metrics"
-        className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5"
-      >
-        {STATS.map(({ key, label, help }) => (
-          <StatTile
-            key={key}
-            label={label}
-            help={help}
-            value={data ? (data[key] as number) : null}
-          />
-        ))}
-      </section>
-
-      <section className="space-y-4">
-        <SectionHeader
-          title="Recommended topics"
-          help={
-            <HelpTip text="Top-ranked trends by composite score. Prefer low saturation and high novelty — those are the stories not already everywhere on LinkedIn." />
-          }
-          actions={
-            <Button asChild variant="ghost" size="xs">
-              <Link to="/trends">Explore all</Link>
-            </Button>
-          }
-        />
-
-        {!data ? (
-          <Skeleton className="h-44 rounded-lg" />
-        ) : data.recommended.length === 0 ? (
-          <EmptyState
-            icon={LightningIcon}
-            title="No recommendations yet"
-            description="Run a collection to populate this list."
-          />
-        ) : (
-          <Card>
-            <CardContent className="divide-y divide-border p-0">
-              {data.recommended.map((trend) => (
-                <div key={trend.id} className="flex items-center gap-4 px-4 py-3">
-                  <ScorePill score={trend.scores.trend} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{trend.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {trend.category?.name ?? 'Uncategorized'} · novelty{' '}
-                      {Math.round(trend.scores.novelty)}
-                      {trend.hack_style ? ' · hack' : ''}
-                      {trend.has_post ? ' · variant exists' : ''}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant={trend.has_post ? 'outline' : 'default'}
-                    onClick={() => setPickerTrend(trend)}
+        <div className="space-y-6">
+          <Card className="gap-4 p-5">
+            <SectionHeader
+              title="Today's post"
+              help={<HelpTip text="Written overnight from the most useful trend." />}
+              actions={today ? <StatusBadge status={today.status} /> : null}
+            />
+            {!data ? (
+              <Skeleton className="h-44" />
+            ) : today ? (
+              <>
+                <div className="space-y-2">
+                  <Link
+                    to={`/studio/${today.id}`}
+                    className="block text-lg leading-snug font-semibold tracking-tight hover:underline"
                   >
-                    <SparkleIcon className="size-3.5" />
-                    Generate
-                  </Button>
+                    {today.hook || today.title}
+                  </Link>
+                  <p className="line-clamp-4 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+                    {today.body}
+                  </p>
                 </div>
-              ))}
-            </CardContent>
+                <p className="text-xs text-muted-foreground">
+                  {contentFormatLabel(today.format)}, quality {Math.round(today.quality_score ?? 0)} out
+                  of 100
+                  {today.published_at
+                    ? `, posted ${new Date(today.published_at).toLocaleDateString()}`
+                    : ''}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => void copyPost(today)}>
+                    <CopyIcon className="size-4" />
+                    Copy for LinkedIn
+                  </Button>
+                  {today.status !== 'published' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void setPostStatus(today.id, 'published')}
+                    >
+                      <CheckCircleIcon className="size-4" />
+                      Mark as posted
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void setPostStatus(today.id, 'ready')}
+                    >
+                      Unmark as posted
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No post was written today. The nightly run picks a trend at 02:30, or press Write on a
+                topic to start one now.
+              </p>
+            )}
           </Card>
-        )}
-      </section>
 
-      <section className="space-y-4">
-        <SectionHeader
-          title="Trending now"
-          help={
-            <HelpTip text="Highest-scoring active trends across all sources. Focus topics and hack-style content get a ranking boost." />
-          }
-          actions={
-            data && data.recent_items_7d > 0 ? (
-              <Button asChild variant="ghost" size="xs">
-                <Link to="/trends">Explore all</Link>
-              </Button>
-            ) : null
-          }
-        />
-
-        {!data ? (
-          <Skeleton className="h-40 rounded-lg" />
-        ) : data.trending_now.length === 0 ? (
-          <EmptyState
-            icon={TrendUpIcon}
-            title="No scored trends yet"
-            description="Collectors are still warming up."
-          />
-        ) : (
-          <Card>
-            <CardContent className="divide-y divide-border p-0">
-              {data.trending_now.map((trend, index) => (
-                <button
-                  key={trend.id}
-                  type="button"
-                  onClick={() => navigate('/trends')}
-                  className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-muted"
-                >
-                  <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{trend.title}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {trend.category?.name ?? 'Uncategorized'} · {trend.item_count} signal
-                      {trend.item_count === 1 ? '' : 's'} · novelty{' '}
-                      {Math.round(trend.scores.novelty)}
-                    </span>
-                  </span>
-                  <ScorePill score={trend.scores.trend} />
-                </button>
-              ))}
-            </CardContent>
+          <Card className="gap-3 p-5">
+            <SectionHeader
+              title={data && data.queue_count > 0 ? `Waiting on you (${data.queue_count})` : 'Waiting on you'}
+              actions={
+                <Link to="/library" className="text-sm font-medium text-signal hover:underline">
+                  Library
+                </Link>
+              }
+            />
+            {waiting === null ? (
+              <Skeleton className="h-24" />
+            ) : waiting.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nothing to review. Posts land here once they pass the quality check.
+              </p>
+            ) : (
+              <PostList posts={waiting} />
+            )}
           </Card>
-        )}
-      </section>
 
-      <section className="space-y-4">
-        <SectionHeader
-          title="Publishing queue"
-          help={
-            <HelpTip text="Posts the quality gate routed to Review or Ready. Open one, polish it, then copy it into LinkedIn." />
-          }
-          actions={
-            data && data.queue_count > 0 ? (
-              <Button asChild variant="ghost" size="xs">
-                <Link to="/library">Open Library</Link>
-              </Button>
-            ) : null
-          }
-        />
-
-        {!data ? (
-          <Skeleton className="h-24 rounded-lg" />
-        ) : data.queue_count === 0 ? (
-          <EmptyState
-            icon={ClipboardTextIcon}
-            title="Nothing waiting"
-            description="Posts routed to Review or Ready will appear here."
-          />
-        ) : (
-          <Card>
-            <CardContent className="divide-y divide-border p-0">
-              {data.recent_content
-                .filter((p) => ['review', 'ready'].includes(p.status))
-                .slice(0, 5)
-                .map((post) => (
-                  <button
-                    key={post.id}
-                    type="button"
-                    onClick={() => navigate(`/studio/${post.id}`)}
-                    className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-muted"
-                  >
-                    <StatusBadge status={post.status} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">
-                        {(post.hook ?? post.title) || '(untitled)'}
-                      </span>
-                      <span className="block font-mono text-xs text-muted-foreground">
-                        {contentFormatLabel(post.format)}
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                      Quality {post.quality_score !== null ? Math.round(post.quality_score) : '—'}
-                    </span>
-                  </button>
-                ))}
-            </CardContent>
-          </Card>
-        )}
-      </section>
-
-      <section className="space-y-4">
-        <SectionHeader
-          title="Recent content"
-          actions={
-            data && data.generated_posts > 0 ? (
-              <Button asChild variant="ghost" size="xs">
-                <Link to="/studio">Open Studio</Link>
-              </Button>
-            ) : null
-          }
-        />
-
-        {!data ? (
-          <Skeleton className="h-32 rounded-lg" />
-        ) : data.recent_content.length === 0 ? (
-          <EmptyState
-            icon={ClipboardTextIcon}
-            title="No posts yet"
-            description="Pick a recommended topic above to generate your first post."
-          />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {data.recent_content.map((post) => (
-              <PostCard
-                key={post.id}
-                format={post.format}
-                status={post.status}
-                title={post.title}
-                hook={post.hook}
-                qualityScore={post.quality_score}
-                onClick={() => navigate(`/studio/${post.id}`)}
-                metaLeft={
-                  <span>{post.updated_at ? new Date(post.updated_at).toLocaleDateString() : '—'}</span>
-                }
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          {data && data.recent_content.length > 0 ? (
+            <Card className="gap-3 p-5">
+              <SectionHeader title="Recently edited" />
+              <PostList posts={data.recent_content} />
+            </Card>
+          ) : null}
+        </div>
+      </div>
 
       <FormatPickerDialog
         trendId={pickerTrend?.id ?? 0}
         open={pickerTrend !== null}
         onOpenChange={(open) => !open && setPickerTrend(null)}
-        onQueued={() => {
-          toast.success('Generation queued — it will appear in Studio shortly.')
-          setTimeout(load, 4000)
-        }}
+        onQueued={() => setTimeout(load, 4000)}
       />
     </div>
+  )
+}
+
+function PostList({
+  posts,
+}: {
+  posts: Array<{ id: number; title: string | null; hook: string | null; status: string; format: string }>
+}) {
+  return (
+    <CardContent className="-mx-2 p-0">
+      {posts.map((post) => (
+        <Link
+          key={post.id}
+          to={`/studio/${post.id}`}
+          className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors duration-150 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">
+              {post.hook || post.title || 'Untitled post'}
+            </span>
+            <span className="block text-xs text-muted-foreground">{contentFormatLabel(post.format)}</span>
+          </span>
+          <StatusBadge status={post.status} />
+        </Link>
+      ))}
+    </CardContent>
   )
 }

@@ -51,16 +51,7 @@ export function uploadImage(postId: number, file: File): Promise<unknown> {
   const form = new FormData()
   form.append('image', file)
 
-  const token = localStorage.getItem('td_token')
-
-  return fetch(`/api/posts/${postId}/images/upload`, {
-    method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: form,
-  }).then(async (response) => {
-    if (!response.ok) throw new Error('Upload failed')
-    return response.json()
-  })
+  return api(`/posts/${postId}/images/upload`, { method: 'POST', body: form })
 }
 
 export function deleteImage(id: number): Promise<unknown> {

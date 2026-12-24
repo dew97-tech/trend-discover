@@ -6,7 +6,7 @@ import {
   MagicWandIcon,
   SparkleIcon,
   XIcon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -118,7 +118,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
       setReference('')
       setShowReference(false)
       await refresh()
-      toast.info('AI is revising — the suggestion will appear here.')
+      toast.info('Working on it. The suggestion appears here.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not queue the revision.')
     } finally {
@@ -133,7 +133,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
     try {
       const { data } = await applyRevision(postId, ready.id)
       onApplied(data)
-      toast.success('Revision applied — quality re-check queued.')
+      toast.success('Revision applied. Quality is being checked again.')
       await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Apply failed.')
@@ -165,7 +165,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs font-medium">
           <MagicWandIcon className="size-3.5 text-signal" />
-          Suggest improvement for the {TARGET_LABEL[target]}
+          Suggest a fix for the {TARGET_LABEL[target]}
         </p>
         <Button
           variant="ghost"
@@ -185,7 +185,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
             {charDelta !== null ? (
               <span
                 className={cn(
-                  'rounded-sm border px-1.5 py-0.5 font-mono text-[11px] tabular-nums',
+                  'rounded-sm border px-1.5 py-0.5 text-xs tabular-nums',
                   charDelta === 0
                     ? 'text-muted-foreground'
                     : charDelta > 0
@@ -198,7 +198,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
               </span>
             ) : null}
             {ready.created_at ? (
-              <span className="ml-auto text-[11px] text-muted-foreground">
+              <span className="ml-auto text-xs text-muted-foreground">
                 {new Date(ready.created_at).toLocaleTimeString()}
               </span>
             ) : null}
@@ -217,7 +217,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
 
           <button
             type="button"
-            className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setShowCurrent((v) => !v)}
           >
             <CaretDownIcon className={cn('size-3 transition-transform', showCurrent && 'rotate-180')} />
@@ -243,7 +243,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
             >
               Discard
             </Button>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Applying creates a new version and re-runs the quality check.
             </span>
           </div>
@@ -254,7 +254,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
       {pending ? (
         <p className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
           <CircleNotchIcon className="size-3.5 animate-spin" />
-          AI is revising the {TARGET_LABEL[target]} — you can keep editing while it works.
+          Revising the {TARGET_LABEL[target]}. You can keep editing.
         </p>
       ) : null}
 
@@ -278,7 +278,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
 
           <button
             type="button"
-            className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setShowReference((v) => !v)}
           >
             <CaretDownIcon className={cn('size-3 transition-transform', showReference && 'rotate-180')} />
@@ -304,7 +304,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
               )}
               Get suggestion
             </Button>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Uses ground-truth research to avoid new claims.
             </span>
           </div>
@@ -314,9 +314,9 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
       {/* History */}
       {history.length > 0 ? (
         <div className="space-y-1.5 border-t pt-2.5">
-          <p className="font-mono text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Previous suggestions</p>
+          <p className="text-xs font-medium text-muted-foreground">Previous suggestions</p>
           {history.slice(0, 5).map((revision) => (
-            <div key={revision.id} className="flex items-center gap-2 text-[11px]">
+            <div key={revision.id} className="flex items-center gap-2 text-xs">
               <span
                 className={cn(
                   'shrink-0 rounded-sm border px-1.5 py-0.5',
@@ -334,7 +334,7 @@ export function RevisionPanel({ postId, target, onApplied, onDismiss, beforeSubm
       ) : null}
 
       {loading ? (
-        <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <CircleNotchIcon className="size-3 animate-spin" />
           Loading suggestions…
         </p>
