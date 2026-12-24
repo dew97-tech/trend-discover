@@ -7,6 +7,7 @@ use App\Models\ContentImage;
 use App\Models\ContentPost;
 use App\Models\JobRun;
 use App\Repositories\Contracts\JobRunRepositoryInterface;
+use App\Services\AI\PostGenerationService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -44,6 +45,19 @@ class SuggestSnippetJob implements ShouldBeUnique, ShouldQueue
         if ($post === null) {
             $log->warning('skipped — post no longer exists');
             $runs->finish($run, JobRun::STATUS_SUCCESS, meta: ['skipped' => 'post deleted']);
+
+            return;
+        }
+
+        if (PostGenerationService::dailyBudgetRemaining() <= 0) {
+            ContentImage::query()
+                ->where('content_post_id', $this->postId)
+                ->where('type', ImageType::CodeSnippet->value)
+                ->where('status', 'pending')
+                ->update(['status' => 'failed']);
+
+            $log->error('blocked — daily AI call budget exhausted');
+            $runs->finish($run, JobRun::STATUS_FAILED, error: 'Daily AI call budget exhausted.');
 
             return;
         }

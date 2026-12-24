@@ -1,7 +1,14 @@
 # API Reference
 
 Base URL: `http://localhost:8000/api` (dev). All responses JSON.
-Auth: `Authorization: Bearer <token>` — tokens expire **60 minutes** after issue.
+Auth, in both cases ending **60 minutes** after sign-in:
+
+- **Browser app** (requests from `FRONTEND_URL`): HttpOnly session cookie. Call
+  `GET /api/sanctum/csrf-cookie` once, then send the `XSRF-TOKEN` cookie value as the
+  `X-XSRF-TOKEN` header on every write. A missing or stale value returns **419**.
+- **Other clients**: `Authorization: Bearer <token>` from the login response.
+
+Endpoints that queue AI or pipeline work allow **20 requests per minute** per user, then **429**.
 
 ---
 
@@ -12,17 +19,20 @@ Auth: `Authorization: Bearer <token>` — tokens expire **60 minutes** after iss
 { "name": "Dew Mallick", "email": "dew@trend.local",
   "password": "…", "password_confirmation": "…" }
 ```
-**201** → `{ user: {id, name, email, created_at}, token, expires_at }` (auto-login)
+**201** → `{ user: {id, name, email, created_at}, expires_at }` (auto-login), plus `token` for non-browser clients.
+**403** once an account exists, unless `AUTH_ALLOW_REGISTRATION=true`.
 
-### `POST /auth/login`  (throttled 5/min per email+IP)
+### `GET /auth/registration` → `{ open: boolean }`
+
+### `POST /auth/login`  (throttled 5/min per email+IP and 20/min per IP)
 ```json
 { "email": "dew@trend.local", "password": "…" }
 ```
 **200** → same shape as register. Wrong credentials → **422**
 `{ message: "The provided credentials are incorrect." }`
 
-### `POST /auth/logout` 🔒 — revokes the current token
-### `GET /auth/me` 🔒 → current user
+### `POST /auth/logout` 🔒 — ends the session, or revokes the bearer token
+### `GET /auth/me` 🔒 → `{ data: user, expires_at }`
 
 Unauthenticated calls to protected routes return clean **401**
 `{"message":"Unauthenticated."}` (no redirect attempts).

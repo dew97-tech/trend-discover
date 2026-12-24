@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\GeneratePostRequest;
+use App\Http\Requests\PostFilterRequest;
 use App\Http\Requests\UpdatePostRequest;
 use App\Http\Resources\PostResource;
 use App\Jobs\GenerateHashtagsJob;
@@ -21,18 +21,11 @@ class PostController extends Controller
 {
     public function __construct(private readonly ContentPostRepositoryInterface $posts) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(PostFilterRequest $request): AnonymousResourceCollection
     {
-        // The documented API shape is filter[status], filter[format], …;
-        // top-level keys are still accepted for backwards compatibility.
-        $filters = array_merge(
-            (array) $request->input('filter', []),
-            $request->only(['status', 'format', 'trend_id', 'search']),
-        );
-
         return PostResource::collection(
             $this->posts->filterPaginated(
-                $filters,
+                $request->filters(),
                 max(1, min(50, (int) $request->input('per_page', 20))),
             ),
         );

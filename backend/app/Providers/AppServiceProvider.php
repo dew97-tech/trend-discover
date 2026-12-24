@@ -35,7 +35,19 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('auth', function (Request $request) {
-            return Limit::perMinute(5)->by($request->string('email')->toString().'|'.$request->ip());
+            // Normalised like the user lookup: MySQL matches emails without
+            // regard to case, so raw input would give each casing its own bucket.
+            $email = $request->input('email');
+            $email = is_string($email) ? mb_strtolower(trim($email)) : '';
+
+            return [
+                Limit::perMinute(5)->by('account|'.$email.'|'.$request->ip()),
+                Limit::perMinute(20)->by('ip|'.$request->ip()),
+            ];
         });
+
+        // Endpoints that queue paid AI calls or pipeline work.
+        RateLimiter::for('ai', fn (Request $request) => Limit::perMinute(20)
+            ->by('ai|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

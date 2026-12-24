@@ -19,6 +19,7 @@ return [
     'enabled' => env('DEBUGBAR_ENABLED'),
     'collect_jobs' => env('DEBUGBAR_COLLECT_JOBS', false),
     'except' => [
+        'api/*', // JSON for the SPA; injected markup corrupts empty responses
         'telescope*',
         'horizon*',
         '_boost/browser-logs',

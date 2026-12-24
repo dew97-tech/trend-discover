@@ -3,6 +3,7 @@
 namespace App\Domain\Trending\Collectors;
 
 use App\Models\Source;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -99,7 +100,7 @@ final class RssCollector implements CollectorInterface
         $publishedRaw = self::text($entry->pubDate)
             ?: self::text($entry->published)
             ?: self::text($entry->updated);
-        $publishedAt = $publishedRaw !== '' ? Carbon::parse($publishedRaw) : null;
+        $publishedAt = self::date($publishedRaw);
 
         $guid = self::text($entry->guid) ?: self::text($entry->id) ?: $link;
 
@@ -124,6 +125,16 @@ final class RssCollector implements CollectorInterface
     private static function text(?SimpleXMLElement $node): string
     {
         return trim((string) $node);
+    }
+
+    /** One unparseable date must not discard every other item in the source. */
+    private static function date(string $raw): ?Carbon
+    {
+        try {
+            return $raw !== '' ? Carbon::parse($raw) : null;
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 
     private static function xpathText(SimpleXMLElement $entry, string $path): string

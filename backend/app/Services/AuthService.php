@@ -12,26 +12,37 @@ class AuthService
 
     public const TOKEN_TTL_MINUTES = 60;
 
-    public function register(string $name, string $email, string $password): array
+    /**
+     * Every account shares one workspace, so registration stays open only until
+     * the owner exists, unless AUTH_ALLOW_REGISTRATION opts in to more.
+     */
+    public function registrationOpen(): bool
     {
-        $user = User::query()->create([
+        return (bool) config('auth.allow_registration') || User::query()->doesntExist();
+    }
+
+    public function register(string $name, string $email, string $password): User
+    {
+        return User::query()->create([
             'name' => $name,
             'email' => $email,
             'password' => $password,
         ]);
-
-        return $this->issueToken($user);
     }
 
-    public function login(string $email, string $password): ?array
+    public function attempt(string $email, string $password): ?User
     {
-        $user = User::query()->where('email', $email)->first();
+        $user = User::query()->where('email', mb_strtolower(trim($email)))->first();
 
-        if (! $user || ! Hash::check($password, $user->password)) {
+        if ($user === null) {
+            // Spend the same time as a real check so response timing does not
+            // reveal which emails have an account.
+            Hash::make($password);
+
             return null;
         }
 
-        return $this->issueToken($user);
+        return Hash::check($password, $user->password) ? $user : null;
     }
 
     /**

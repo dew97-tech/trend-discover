@@ -26,5 +26,8 @@ Schedule::command('posts:nightly')->dailyAt('02:30')->withoutOverlapping();
 // Gateway rotates its model roster; refresh cheap/fast fallbacks daily.
 Schedule::command('ai:refresh-models')->dailyAt('03:20');
 
+// Expired bearer tokens are useless; drop them instead of hoarding hashes.
+Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
 // Lying "running" rows (worker killed mid-job) break monitoring trust.
 Schedule::command('jobs:reconcile-stale')->everyFifteenMinutes();

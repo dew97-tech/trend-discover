@@ -5,6 +5,12 @@ use App\Models\User;
 return [
 
     /*
+    | All accounts share one workspace. Registration closes once the first
+    | account exists; set this to true to let more people sign up.
+    */
+    'allow_registration' => (bool) env('AUTH_ALLOW_REGISTRATION', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Authentication Defaults
     |--------------------------------------------------------------------------
