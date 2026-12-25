@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FilterGroup } from '@/components/shared/FilterGroup'
+import { LoadFailed } from '@/components/shared/LoadFailed'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PostRow } from '@/components/shared/PostRow'
 import { ScorePill } from '@/components/shared/ScorePill'
@@ -32,6 +33,7 @@ import {
   deletePost,
   deleteTrendPosts,
   fetchGroupedPosts,
+  generationLanded,
   getPendingGenerations,
   updatePostStatus,
   type ContentPost,
@@ -65,7 +67,9 @@ export function PostStudioPage() {
   const [pickerTrendId, setPickerTrendId] = useState<number | null>(null)
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const request = useRef(0)
+  const extended = useRef(false)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 350)
@@ -96,8 +100,11 @@ export function PostStudioPage() {
   )
 
   const load = useCallback(
-    (cursor?: string | null) => {
+    (cursor?: string | null, background = false) => {
       const isLoadMore = Boolean(cursor)
+
+      // A background check must not undo Load more.
+      const keepRest = background && extended.current
 
       // Only the newest request may update the list. The current list stays
       // on screen while it reloads.
@@ -108,18 +115,32 @@ export function PostStudioPage() {
       fetchGroupedPosts(filters, cursor)
         .then((res) => {
           if (id !== request.current) return
-          setGroups((prev) => (isLoadMore && prev ? [...prev, ...res.data] : res.data))
-          setNextCursor(res.next_cursor ?? null)
+          setFailed(false)
+          setGroups((prev) => {
+            if (!prev || (!isLoadMore && !keepRest)) return res.data
+            const fresh = new Set(res.data.map((group) => group.trend.id))
+            const rest = prev.filter((group) => !fresh.has(group.trend.id))
+
+            return isLoadMore ? [...rest, ...res.data] : [...res.data, ...rest]
+          })
+          if (!keepRest) {
+            setNextCursor(res.next_cursor ?? null)
+            extended.current = isLoadMore
+          }
 
           // A tracked generation just landed → celebrate + stop watching it.
           for (const entry of getPendingGenerations()) {
-            if (res.data.some((group) => group.trend.id === entry.trendId)) {
+            if (generationLanded(entry, res.data)) {
               clearPendingGeneration(entry.trendId)
               toast.success('Your generated post is ready.')
             }
           }
         })
-        .catch(() => toast.error('Failed to load posts.'))
+        .catch(() => {
+          if (id !== request.current) return
+          setFailed(true)
+          toast.error('Could not load posts.', { id: 'posts-load' })
+        })
         .finally(() => setLoadingMore(false))
     },
     [filters],
@@ -127,17 +148,18 @@ export function PostStudioPage() {
 
   useEffect(() => {
     setGroups(null)
+    setFailed(false)
     load()
   }, [load])
 
   // Poll while a queued generation is still in flight.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!document.hidden && getPendingGenerations().length > 0) load()
+      if (!document.hidden && getPendingGenerations().length > 0) load(null, true)
     }, 5000)
 
     const onVisible = () => {
-      if (!document.hidden) load()
+      if (!document.hidden) load(null, true)
     }
 
     document.addEventListener('visibilitychange', onVisible)
@@ -215,7 +237,9 @@ export function PostStudioPage() {
         </div>
       </Toolbar>
 
-      {!groups ? (
+      {!groups && failed ? (
+        <LoadFailed onRetry={() => load()} />
+      ) : !groups ? (
         <div className="space-y-3">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-40 rounded-lg" />

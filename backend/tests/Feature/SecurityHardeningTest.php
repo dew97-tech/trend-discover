@@ -17,6 +17,7 @@ use App\Models\Trend;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -240,6 +241,10 @@ class SecurityHardeningTest extends TestCase
 
     public function test_trend_search_works_without_fulltext_support(): void
     {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Covers the SQLite fallback. MySQL full-text needs committed rows.');
+        }
+
         Sanctum::actingAs(User::factory()->create());
         $this->makePost();
 
@@ -265,5 +270,47 @@ class SecurityHardeningTest extends TestCase
         // Guards cache their user for the whole test process, unlike real requests.
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/auth/me', $origin)->assertUnauthorized();
+    }
+
+    public function test_closed_registration_does_not_reveal_which_emails_exist(): void
+    {
+        User::factory()->create(['email' => 'owner@example.test']);
+
+        foreach (['owner@example.test', 'stranger@example.test', 'not-an-email'] as $email) {
+            $this->postJson('/api/auth/register', $this->registration($email))
+                ->assertForbidden()
+                ->assertJsonPath('message', 'Registration is closed on this workspace.');
+        }
+    }
+
+    public function test_client_ip_is_only_taken_from_trusted_proxies(): void
+    {
+        $attempt = fn (int $i) => $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->postJson(
+            '/api/auth/login',
+            ['email' => "u{$i}@example.test", 'password' => 'nope'],
+            ['X-Forwarded-For' => "203.0.113.{$i}"],
+        )->status();
+
+        // Untrusted: rotating the header must not dodge the per-IP limit.
+        $this->assertContains(429, array_map($attempt, range(1, 25)));
+
+        // Trusted: each real client gets its own limit.
+        config(['trustedproxy.proxies' => '10.0.0.1']);
+        $this->assertNotContains(429, array_map($attempt, range(101, 125)));
+    }
+
+    public function test_overview_reflects_post_changes_immediately(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/dashboard')->assertJsonPath('generated_posts', 0);
+
+        $post = $this->makePost();
+        $this->getJson('/api/dashboard')->assertJsonPath('generated_posts', 1)->assertJsonPath('published', 0)->assertJsonPath('queue_count', 1);
+
+        $this->postJson("/api/posts/{$post->id}/status", ['status' => 'published'])->assertOk();
+        $this->getJson('/api/dashboard')->assertJsonPath('published', 1)->assertJsonPath('queue_count', 0);
+
+        $this->deleteJson("/api/posts/{$post->id}")->assertOk();
+        $this->getJson('/api/dashboard')->assertJsonPath('generated_posts', 0);
     }
 }

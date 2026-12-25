@@ -2,13 +2,21 @@
 
 namespace App\Http\Requests;
 
+use App\Services\AuthService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
 {
-    public function authorize(): bool
+    /** Checked before validation, so a closed workspace never reveals which emails exist. */
+    public function authorize(AuthService $auth): bool
     {
-        return true;
+        return $auth->registrationOpen();
+    }
+
+    protected function failedAuthorization(): never
+    {
+        throw new AuthorizationException(AuthService::REGISTRATION_CLOSED);
     }
 
     public function rules(): array

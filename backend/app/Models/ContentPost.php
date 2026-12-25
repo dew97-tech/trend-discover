@@ -7,9 +7,22 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class ContentPost extends Model
 {
+    /** Cached overview payload. It shows posts, so any post change clears it. */
+    public const OVERVIEW_CACHE_KEY = 'dashboard:overview';
+
+    protected static function booted(): void
+    {
+        $forget = static fn () => DB::afterCommit(static fn () => Cache::forget(self::OVERVIEW_CACHE_KEY));
+
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
     protected $fillable = [
         'trend_id', 'title', 'hook', 'body', 'hashtags', 'format', 'tone', 'angle',
         'status', 'quality_score', 'quality_breakdown', 'word_count',

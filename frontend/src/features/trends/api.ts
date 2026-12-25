@@ -192,7 +192,12 @@ export function generatePost(trendId: number, spec: GenerateSpec): Promise<{ mes
   })
 }
 
-export function getPendingGenerations(): Array<{ trendId: number; queuedAt: number }> {
+export interface PendingGeneration {
+  trendId: number
+  queuedAt: number
+}
+
+export function getPendingGenerations(): PendingGeneration[] {
   try {
     return (
       JSON.parse(localStorage.getItem('td_pending_generations') ?? '[]') as Array<{
@@ -203,6 +208,18 @@ export function getPendingGenerations(): Array<{ trendId: number; queuedAt: numb
   } catch {
     return []
   }
+}
+
+/** True once the trend has a post written after its generation was queued. */
+export function generationLanded(entry: PendingGeneration, groups: PostGroup[]): boolean {
+  // Timestamps from the API have whole seconds; allow a little clock drift.
+  const since = entry.queuedAt - 5_000
+
+  return groups.some(
+    (group) =>
+      group.trend.id === entry.trendId &&
+      group.posts.some((post) => post.generated_at && new Date(post.generated_at).getTime() >= since),
+  )
 }
 
 export function clearPendingGeneration(trendId: number): void {

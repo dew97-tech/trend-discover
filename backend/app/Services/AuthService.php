@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Http\Resources\UserResource;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 
 class AuthService
@@ -11,6 +13,8 @@ class AuthService
     public const TOKEN_NAME = 'trend-discover';
 
     public const TOKEN_TTL_MINUTES = 60;
+
+    public const REGISTRATION_CLOSED = 'Registration is closed on this workspace.';
 
     /**
      * Every account shares one workspace, so registration stays open only until
@@ -21,13 +25,22 @@ class AuthService
         return (bool) config('auth.allow_registration') || User::query()->doesntExist();
     }
 
+    /**
+     * The lock stops two simultaneous sign-ups from both becoming the first.
+     */
     public function register(string $name, string $email, string $password): User
     {
-        return User::query()->create([
-            'name' => $name,
-            'email' => $email,
-            'password' => $password,
-        ]);
+        return Cache::lock('auth:register', 10)->block(5, function () use ($name, $email, $password): User {
+            if (! $this->registrationOpen()) {
+                throw new AuthorizationException(self::REGISTRATION_CLOSED);
+            }
+
+            return User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => $password,
+            ]);
+        });
     }
 
     public function attempt(string $email, string $password): ?User

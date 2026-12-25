@@ -86,6 +86,7 @@ cp .env.example .env
 php artisan key:generate
 # set DB_* and the AI gateway values (OPENCODE_GO_API_KEY, OPENCODE_GO_BASE_URL) in .env
 php artisan migrate --seed
+php artisan storage:link   # makes uploaded images visible
 php artisan serve
 ```
 
@@ -125,7 +126,7 @@ scripts/    start-stack.ps1 for local development
 - **Limits** - sign-in is limited per account and per IP, and AI endpoints to 20 requests a minute. The daily AI budget covers every AI job.
 - **Untrusted content** - feed and AI links are only ever rendered as http(s), and the built app ships a Content Security Policy.
 
-Before exposing the app beyond your machine: set `APP_DEBUG=false`, serve over HTTPS with `SESSION_SECURE_COOKIE=true`, set `FRONTEND_URL`, build the frontend with `VITE_ASSET_ORIGIN` set to the API origin, and send `X-Frame-Options: DENY` with the static files.
+Before exposing the app beyond your machine: set `APP_DEBUG=false`, serve over HTTPS with `SESSION_SECURE_COOKIE=true`, set `FRONTEND_URL` and `TRUSTED_PROXIES`, build the frontend with `VITE_ASSET_ORIGIN` set to the API origin, and send `X-Frame-Options: DENY` with the static files.
 
 ## Documentation
 

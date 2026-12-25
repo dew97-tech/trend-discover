@@ -22,7 +22,7 @@ class DashboardController extends Controller
     public function index(Repository $cache): JsonResponse
     {
         $payload = $cache->remember(
-            'dashboard:overview',
+            \App\Models\ContentPost::OVERVIEW_CACHE_KEY,
             now()->addSeconds(60),
             function () {
                 $top = $this->trends->topRanked(6);

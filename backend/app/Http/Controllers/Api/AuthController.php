@@ -21,8 +21,6 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        abort_unless($this->auth->registrationOpen(), 403, 'Registration is closed on this workspace.');
-
         $user = $this->auth->register(
             $request->string('name')->toString(),
             $request->string('email')->toString(),
@@ -72,9 +70,15 @@ class AuthController extends Controller
 
     public function me(Request $request): UserResource
     {
-        $expiresAt = $request->hasSession()
-            ? Carbon::createFromTimestamp((int) $request->session()->get(EnforceSessionExpiry::KEY))
-            : $request->user()->currentAccessToken()?->expires_at;
+        $token = $request->user()->currentAccessToken();
+
+        $expiresAt = match (true) {
+            $token instanceof PersonalAccessToken => $token->expires_at,
+            $request->hasSession() => Carbon::createFromTimestamp(
+                (int) $request->session()->get(EnforceSessionExpiry::KEY),
+            ),
+            default => null,
+        };
 
         return (new UserResource($request->user()))
             ->additional(['expires_at' => $expiresAt?->toIso8601String()]);

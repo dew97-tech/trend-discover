@@ -59,8 +59,14 @@ const SIDE_PANEL = 'min-w-0 lg:col-start-2 lg:row-start-2'
 
 type EditorTab = 'write' | 'preview' | 'quality' | 'visuals'
 
+/** Remounted per post, so nothing in flight for one post can reach another. */
 export function PostEditorPage() {
   const { id } = useParams()
+
+  return <PostEditor key={id} id={id} />
+}
+
+function PostEditor({ id }: { id: string | undefined }) {
   const navigate = useNavigate()
 
   const [post, setPost] = useState<ContentPost | null>(null)
@@ -115,6 +121,7 @@ export function PostEditorPage() {
         show({ ...data, ...draft })
         setDirty(true)
         toast.info('Restored your unsaved edits.', {
+          duration: 15_000,
           action: {
             label: 'Discard them',
             onClick: () => {
@@ -138,6 +145,9 @@ export function PostEditorPage() {
   }, [post, dirty, title, hook, body, hashtags])
 
   const saveRef = useRef<() => void>(() => undefined)
+  const tagTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => clearInterval(tagTimer.current), [])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -282,6 +292,7 @@ export function PostEditorPage() {
 
     try {
       await deletePost(post.id)
+      clearDraft(post.id)
       toast.success('Post deleted.')
       navigate('/studio')
     } catch (err) {
@@ -314,37 +325,40 @@ export function PostEditorPage() {
   function handleSuggestHashtags() {
     if (!post || suggestingTags) return
 
+    // The post may already have tags, so wait for the saved ones to change.
+    const before = JSON.stringify(post.hashtags ?? [])
+    const stop = () => {
+      clearInterval(tagTimer.current)
+      setSuggestingTags(false)
+    }
+
     setSuggestingTags(true)
 
     generatePostHashtags(post.id)
       .then(() => {
-        toast.info('Choosing hashtags with AI…', { duration: 4000 })
-
         const startedAt = Date.now()
-        const timer = setInterval(() => {
+
+        tagTimer.current = window.setInterval(() => {
           fetchPost(post.id)
             .then(({ data }) => {
-              if ((data.hashtags?.length ?? 0) > 0) {
-                clearInterval(timer)
-                setHashtags(data.hashtags ?? [])
-                setPost((prev) => (prev ? { ...prev, hashtags: data.hashtags } : prev))
-                setSuggestingTags(false)
-                toast.success('Hashtags ready. Review them, then save.')
+              const tags = data.hashtags ?? []
+
+              if (tags.length > 0 && JSON.stringify(tags) !== before) {
+                stop()
+                setHashtags(tags)
+                setPost((prev) => (prev ? { ...prev, hashtags: tags } : prev))
+                toast.success('New hashtags added.')
               } else if (Date.now() - startedAt > 45_000) {
-                clearInterval(timer)
-                setSuggestingTags(false)
-                toast.error('Still working. Check again in a moment.')
+                stop()
+                toast.info('No new hashtags yet. Check the run in Automation.')
               }
             })
-            .catch(() => {
-              clearInterval(timer)
-              setSuggestingTags(false)
-            })
+            .catch(stop)
         }, 3000)
       })
-      .catch(() => {
+      .catch((err: Error) => {
         setSuggestingTags(false)
-        toast.error('Could not queue hashtag generation.')
+        toast.error(err.message || 'Could not queue hashtag generation.')
       })
   }
 

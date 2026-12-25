@@ -14,7 +14,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { FormatPickerDialog } from '@/features/trends/FormatPickerDialog'
 import { fetchPosts, fetchTrends, updatePostStatus, type ContentPost } from '@/features/trends/api'
 import type { Trend } from '@/features/trends/types'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { contentFormatLabel } from '@/lib/content-formats'
 import { CheckCircleIcon, CopyIcon, CrosshairIcon, SparkleIcon, WarningIcon } from '@/lib/icons'
 import { isOpenGround } from '@/lib/scores'
@@ -64,11 +64,14 @@ export function DashboardPage() {
 
     Promise.all([
       api<DashboardData>('/dashboard').then(setData),
-      fetchTrends({ from }, null, 50).then((res) => setTrends(res.data)),
+      fetchTrends({ from }, null, 50).then((res) =>
+        setTrends(res.data.filter((t) => t.status !== 'archived')),
+      ),
       fetchPosts({ status: 'review,ready', per_page: '5' }).then((res) => setWaiting(res.data)),
-    ]).catch(() =>
-      toast.error('Could not refresh the overview. Showing the last data loaded.', { id: 'overview' }),
-    )
+    ]).catch((err) => {
+      if (err instanceof ApiError && err.status === 401) return
+      toast.error('Could not refresh the overview. Showing the last data loaded.', { id: 'overview' })
+    })
   }, [])
 
   useEffect(() => {

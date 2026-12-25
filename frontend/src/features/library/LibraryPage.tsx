@@ -17,6 +17,7 @@ import { PostRow } from '@/components/shared/PostRow'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FilterGroup } from '@/components/shared/FilterGroup'
+import { LoadFailed } from '@/components/shared/LoadFailed'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { CONTENT_FORMATS } from '@/lib/content-formats'
@@ -43,6 +44,7 @@ export function LibraryPage() {
   const [debounced, setDebounced] = useState(() => searchParams.get('q') ?? '')
   const [pendingDelete, setPendingDelete] = useState<ContentPost | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const request = useRef(0)
 
   useEffect(() => {
@@ -86,10 +88,15 @@ export function LibraryPage() {
       fetchPosts({ ...filters, ...(cursor ? { cursor } : {}) })
         .then((res) => {
           if (id !== request.current) return
+          setFailed(false)
           setPosts((prev) => (isLoadMore && prev ? [...prev, ...res.data] : res.data))
           setNextCursor(res.next_cursor ?? null)
         })
-        .catch(() => toast.error('Failed to load posts.'))
+        .catch(() => {
+          if (id !== request.current) return
+          setFailed(true)
+          toast.error('Could not load posts.', { id: 'posts-load' })
+        })
         .finally(() => setLoadingMore(false))
     },
     [filters],
@@ -97,6 +104,7 @@ export function LibraryPage() {
 
   useEffect(() => {
     setPosts(null)
+    setFailed(false)
     load()
   }, [load])
 
@@ -165,7 +173,9 @@ export function LibraryPage() {
         </div>
       </Toolbar>
 
-      {!posts ? (
+      {!posts && failed ? (
+        <LoadFailed onRetry={() => load()} />
+      ) : !posts ? (
         <Card className="gap-0 divide-y divide-border p-0" aria-busy>
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="space-y-2 px-4 py-3.5">

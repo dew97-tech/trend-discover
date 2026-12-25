@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import { api, type AuthUser } from '@/lib/api'
+import { api, ApiError, type AuthUser } from '@/lib/api'
 import { clearAllDrafts } from '@/lib/drafts'
 
 interface AuthContextValue {
@@ -58,6 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api('/auth/logout', { method: 'POST' })
     } catch (err) {
+      // 401 means the session already ended, which is what was asked for.
+      if (err instanceof ApiError && err.status === 401) {
+        clearAllDrafts()
+        setUser(null)
+        return
+      }
       toast.error('Could not sign out. Check your connection and try again.')
       throw err
     }
