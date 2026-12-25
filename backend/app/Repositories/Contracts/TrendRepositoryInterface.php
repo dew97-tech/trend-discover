@@ -20,8 +20,9 @@ interface TrendRepositoryInterface
 
     /**
      * @param  list<int>  $excludeTrendIds
+     * @param  array{category_id?: ?int, technology_id?: ?int, without_posts?: bool}  $filters
      */
-    public function dailyCandidates(int $limit = 10, array $excludeTrendIds = []): Collection;
+    public function dailyCandidates(int $limit = 10, array $excludeTrendIds = [], array $filters = []): Collection;
 
     public function findWithRelations(int $id): ?Trend;
 }

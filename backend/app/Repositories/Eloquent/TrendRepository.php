@@ -130,8 +130,9 @@ class TrendRepository implements TrendRepositoryInterface
      * hack-style phrasing preferred via JSON metrics.
      *
      * @param  list<int>  $excludeTrendIds
+     * @param  array{category_id?: ?int, technology_id?: ?int, without_posts?: bool}  $filters
      */
-    public function dailyCandidates(int $limit = 10, array $excludeTrendIds = []): Collection
+    public function dailyCandidates(int $limit = 10, array $excludeTrendIds = [], array $filters = []): Collection
     {
         return Trend::query()
             ->active()
@@ -142,6 +143,15 @@ class TrendRepository implements TrendRepositoryInterface
                 $excludeTrendIds !== [],
                 fn ($q) => $q->whereNotIn('id', $excludeTrendIds),
             )
+            ->when(
+                $filters['category_id'] ?? null,
+                fn ($q, $categoryId) => $q->where('category_id', $categoryId),
+            )
+            ->when(
+                $filters['technology_id'] ?? null,
+                fn ($q, $techId) => $q->whereHas('technologies', fn ($t) => $t->where('technologies.id', $techId)),
+            )
+            ->when($filters['without_posts'] ?? false, fn ($q) => $q->whereDoesntHave('posts'))
             ->with('category:id,name,slug')
             ->with('technologies:id,name,slug')
             ->orderByRaw('(focus_score * 0.35 + usefulness_score * 0.45 + trend_score * 0.20) DESC')

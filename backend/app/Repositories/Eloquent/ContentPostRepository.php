@@ -144,14 +144,16 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     }
 
     /**
-     * The nightly pick: latest post generated today (used by the dashboard's
+     * Latest post generated in the last 24 hours (used by the dashboard's
      * "Today's post" card with the copy-for-LinkedIn text).
      */
     public function latestForToday(): ?ContentPost
     {
         return ContentPost::query()
             ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
-            ->whereDate('generated_at', today())
+            // A rolling day, not a calendar one: midnight UTC falls in the
+            // middle of the working day for many people.
+            ->where('generated_at', '>=', now()->subDay())
             ->orderByDesc('generated_at')
             ->orderByDesc('id')
             ->first();

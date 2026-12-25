@@ -5,12 +5,13 @@ namespace App\Jobs;
 use App\Enums\PostStatus;
 use App\Models\ContentPost;
 use App\Models\JobRun;
-use App\Models\SystemSetting;
+use App\Models\PostSchedule;
 use App\Models\Trend;
 use App\Repositories\Contracts\JobRunRepositoryInterface;
 use App\Services\AI\PostGenerationService;
 use App\Services\AI\PostSpec;
 use App\Services\AI\QualityGateService;
+use App\Services\Scheduling\ScheduledPostFinisher;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -39,6 +40,8 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
         public readonly int $trendId,
         public readonly PostSpec $spec,
         public readonly bool $force = false,
+        /** The schedule that asked for this post, if any. */
+        public readonly ?int $scheduleId = null,
     ) {}
 
     public function handle(
@@ -62,6 +65,7 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
             if (! $this->force && $generation->limitReached($trend)) {
                 $log->error('blocked — generation limit reached for this trend');
                 $runs->finish($run, JobRun::STATUS_FAILED, error: 'Generation limit reached for this trend.');
+                $this->reportToSchedule('Generation limit reached for this trend.');
 
                 return;
             }
@@ -69,6 +73,7 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
             if (PostGenerationService::dailyBudgetRemaining() <= 0) {
                 $log->error('blocked — daily AI call budget exhausted');
                 $runs->finish($run, JobRun::STATUS_FAILED, error: 'Daily AI call budget exhausted.');
+                $this->reportToSchedule('The daily AI call budget ran out before every post was written.');
 
                 return;
             }
@@ -108,6 +113,11 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
 
             $trend->forceFill(['status' => 'researched', 'researched_at' => now()])->save();
 
+            if ($schedule = $this->schedule()) {
+                app(ScheduledPostFinisher::class)->finish($post, $schedule);
+                $log->info('schedule tags and image added', ['schedule' => $schedule->name]);
+            }
+
             $log->info('quality verdict', [
                 'score' => $verdict['total'],
                 'routed_to' => $verdict['status']->value,
@@ -129,5 +139,24 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
 
             throw $e;
         }
+    }
+
+    /** Runs once every attempt has failed. */
+    public function failed(?\Throwable $e): void
+    {
+        $this->reportToSchedule($e?->getMessage() ?? 'Writing a post failed.');
+    }
+
+    private function schedule(): ?PostSchedule
+    {
+        // Jobs queued before this property existed restore without it.
+        $id = $this->scheduleId ?? null;
+
+        return $id === null ? null : PostSchedule::query()->find($id);
+    }
+
+    private function reportToSchedule(string $error): void
+    {
+        $this->schedule()?->forceFill(['last_error' => $error])->save();
     }
 }

@@ -18,6 +18,7 @@ import { api, ApiError } from '@/lib/api'
 import { contentFormatLabel } from '@/lib/content-formats'
 import { CheckCircleIcon, CopyIcon, CrosshairIcon, SparkleIcon, WarningIcon } from '@/lib/icons'
 import { isOpenGround } from '@/lib/scores'
+import { localMoment } from '@/features/schedules/describe'
 import { OpenGroundMap } from './OpenGroundMap'
 
 interface TodayPost {
@@ -41,6 +42,7 @@ interface DashboardData {
   queue_count: number
   failed_jobs_24h: number
   today_post: TodayPost | null
+  next_schedule: { id: number; name: string; next_run_at: string } | null
   recent_content: Array<{
     id: number
     title: string | null
@@ -237,7 +239,7 @@ export function DashboardPage() {
           <Card className="gap-4 p-5">
             <SectionHeader
               title="Today's post"
-              help={<HelpTip text="Written overnight from the most useful trend." />}
+              help={<HelpTip text="The newest post from the last 24 hours. Set when posts are written in Automation." />}
               actions={today ? <StatusBadge status={today.status} /> : null}
             />
             {!data ? (
@@ -289,8 +291,26 @@ export function DashboardPage() {
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No post was written today. The nightly run picks a trend at 02:30, or press Write on a
-                topic to start one now.
+                No post was written in the last 24 hours.{' '}
+                {data.next_schedule ? (
+                  <>
+                    <Link
+                      to={`/jobs/schedules/${data.next_schedule.id}`}
+                      className="font-medium text-signal underline"
+                    >
+                      {data.next_schedule.name}
+                    </Link>{' '}
+                    writes the next one {localMoment(data.next_schedule.next_run_at)}.
+                  </>
+                ) : (
+                  <>
+                    Turn on a schedule in{' '}
+                    <Link to="/jobs" className="font-medium text-signal underline">
+                      Automation
+                    </Link>{' '}
+                    to have posts written for you.
+                  </>
+                )}
               </p>
             )}
           </Card>

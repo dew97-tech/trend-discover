@@ -26,7 +26,7 @@ if (-not $NoFrontend) {
 
 Write-Host ''
 Write-Host 'Running:' -ForegroundColor Green
-Write-Host '  schedule:work  -> triggers pipeline:run daily at 01:00 (fetch -> trends -> score -> cleanup)'
+Write-Host '  schedule:work  -> runs the daily pipeline at 01:00 and your post schedules when due'
 Write-Host '  queue:work     -> executes every job; logs land in backend/storage/logs/jobs/'
 if (-not $NoFrontend) {
     Write-Host '  vite           -> http://localhost:5173 (proxies /api to :8000)'

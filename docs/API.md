@@ -136,6 +136,36 @@ Categories + active technologies for building filter dropdowns.
 
 ---
 
+## Post schedules
+
+### `GET /schedules` 🔒 · `GET /schedules/{id}` 🔒
+```json
+{ "id": 2, "name": "Morning tip", "is_enabled": true, "days": [1, 3, 5],
+  "run_at": "08:00", "timezone": "Asia/Dhaka", "posts_per_run": 1,
+  "refresh_first": true, "category": null, "technology": {"id": 2, "name": "Laravel"},
+  "format": null, "tone": "technical", "angle": null, "hashtags": ["MyBrand"],
+  "next_run_at": "…", "last_run_at": "…", "last_error": null,
+  "images": [{"id": 1, "name": "cover.png", "url": "…", "last_used_at": null}],
+  "recent_posts": [{"id": 12, "title": "…", "status": "ready", "generated_at": "…"}] }
+```
+### `POST /schedules` 🔒 → **201** · `PATCH /schedules/{id}` 🔒 · `DELETE /schedules/{id}` 🔒
+
+| Field | Notes |
+|---|---|
+| `name`, `days`, `run_at`, `timezone` | Required on create. `days` are ISO weekdays (1 = Monday), `run_at` is `HH:MM` in `timezone` |
+| `posts_per_run` | 1 to 5 |
+| `refresh_first` | Fetch every source not checked in the last 30 minutes before choosing topics |
+| `category_id`, `technology_id` | Optional topic limits |
+| `format`, `tone`, `angle` | `format: null` matches the topic |
+| `hashtags` | Always added, before the AI's own |
+
+Deleting a schedule removes its images and keeps the posts it wrote.
+
+### `POST /schedules/{id}/run` 🔒 → **202**, or **409** if it started within the last minute
+### `GET /schedules/topics` 🔒 — up to 5 topics a schedule with this `category_id` / `technology_id` would pick now
+### `POST /schedules/{id}/images` 🔒 — multipart `image` (max 4MB, 30 per schedule)
+### `DELETE /schedules/{id}/images/{image}` 🔒
+
 ## Settings & AI models
 
 ### `GET /settings` 🔒

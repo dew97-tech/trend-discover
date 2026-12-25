@@ -46,7 +46,7 @@ php artisan posts:nightly           # generate + export today's LinkedIn post
 ```
 
 Normal flow needs none of these — `pipeline:run` runs daily at 01:00 via `schedule:work`,
-then `trends:score` (02:00) and `posts:nightly` (02:30). Use them for testing/tuning.
+then `trends:score` (02:00). Post schedules run at the times set in Automation.
 Stale trends (no activity for 2+ days) are cleaned up automatically at the end of the
 pipeline; `posts:nightly` never picks trends marked **Posted**.
 
@@ -206,7 +206,21 @@ Then `php artisan trends:detect` to rebuild clusters with current logic.
   (AI calls take 30–90s+, which would fatal inside web requests). Frontend polls
   the images endpoint; failed rows surface a retry button.
 
-## 8c.1 Nightly LinkedIn post (`posts:nightly`)
+## 8c.1 Automatic posts
+
+Set up in **Automation → Automatic posts**. `schedule:work` checks every minute for due
+schedules (`posts:run-schedules`) and `queue:work` writes the posts, so both must be running.
+
+- A run missed while the machine was off starts when `schedule:work` is back. Several missed
+  runs are caught up with one.
+- A trend that already has a post is never picked again.
+- If a run writes nothing, the reason shows under the schedule. The usual ones: no unused trend
+  fits its topic, or the daily AI budget is used up.
+- After upgrading, restart the workers (`php artisan queue:restart`) and `schedule:work`.
+- `DB_QUEUE_RETRY_AFTER` defaults to 960 seconds. Keep it above the longest job timeout (900),
+  or a second worker repeats jobs that are still running.
+
+### One-off posts from the command line (`posts:nightly`)
 
 ```bash
 php artisan posts:nightly              # generate today's post + export

@@ -10,11 +10,11 @@ use App\Services\AI\PostSpec;
 use App\Services\AI\QualityGateService;
 use App\Services\AI\ResearchService;
 use App\Services\NightlyPostSelector;
+use App\Services\PostExporter;
 use App\Support\Hashtags;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * One-shot local workflow: pick the most useful trend of the day, generate a
@@ -36,9 +36,8 @@ class GenerateNightlyPostCommand extends Command
         PostGenerationService $generation,
         QualityGateService $gate,
         ResearchService $research,
+        PostExporter $exporter,
     ): int {
-        $date = Carbon::now()->toDateString();
-
         $candidates = $selector->candidates();
 
         if ($candidates->isEmpty()) {
@@ -97,7 +96,7 @@ class GenerateNightlyPostCommand extends Command
         $spec = new PostSpec(
             format: $format->value,
             tone: 'technical',
-            angle: 'Practical takeaway for working engineers — concrete steps, trade-offs and a reusable pattern.',
+            angle: NightlyPostSelector::DEFAULT_ANGLE,
         );
 
         try {
@@ -122,12 +121,12 @@ class GenerateNightlyPostCommand extends Command
 
         $trend->forceFill(['status' => 'researched', 'researched_at' => now()])->save();
 
-        [$markdownPath, $textPath] = $this->export($post, $trend, $date);
+        [$markdownPath, $textPath] = $exporter->export($post);
 
         $this->line('');
         $this->info($cached ? 'Post (reused cached generation)' : 'Post generated');
         $this->line('──────────────────────────────────────────────────');
-        $this->line($this->fullText($post));
+        $this->line($exporter->fullText($post));
         $this->line('──────────────────────────────────────────────────');
 
         if (($post->hashtags ?? []) !== []) {
@@ -178,51 +177,5 @@ class GenerateNightlyPostCommand extends Command
 
         $this->line('Dry run — nothing generated. Today\'s readymade format would be: '
             .$selector->resolveFormat($candidates->first())->label());
-    }
-
-    /**
-     * @return array{0: string, 1: string}
-     */
-    private function export(ContentPost $post, Trend $trend, string $date): array
-    {
-        $slug = str((string) $post->title)->slug()->limit(60, '')->toString() ?: 'post';
-
-        $body = $this->fullText($post);
-        $tags = Hashtags::toText($post->hashtags ?? []);
-        $copyText = trim($body).($tags !== '' ? "\n\n".$tags : '')."\n";
-
-        $markdown = implode("\n", array_filter([
-            "# {$post->title}",
-            '',
-            "> Generated {$date} · trend #{$trend->id} · format `{$post->format}` · quality {$post->quality_score}",
-            '',
-            $body,
-            '',
-            $tags !== '' ? $tags : null,
-            '',
-            '---',
-            '',
-            '**Source trend:** '.$trend->title,
-            '',
-            '**Copy-ready:** paste everything above the separator into LinkedIn.',
-        ]));
-
-        $base = "daily-posts/{$date}-{$slug}";
-
-        Storage::disk('local')->put("{$base}.md", $markdown."\n");
-        Storage::disk('local')->put("{$base}.txt", $copyText);
-
-        return [$base.'.md', $base.'.txt'];
-    }
-
-    /**
-     * The post as published: hook + body stored separately.
-     */
-    private function fullText(ContentPost $post): string
-    {
-        $hook = trim((string) $post->hook);
-        $body = trim((string) $post->body);
-
-        return $hook === '' ? $body : $hook."\n\n".$body;
     }
 }

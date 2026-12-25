@@ -24,7 +24,7 @@ class ContentPost extends Model
     }
 
     protected $fillable = [
-        'trend_id', 'title', 'hook', 'body', 'hashtags', 'format', 'tone', 'angle',
+        'trend_id', 'post_schedule_id', 'title', 'hook', 'body', 'hashtags', 'format', 'tone', 'angle',
         'status', 'quality_score', 'quality_breakdown', 'word_count',
         'generated_at', 'published_at', 'published_channel',
     ];

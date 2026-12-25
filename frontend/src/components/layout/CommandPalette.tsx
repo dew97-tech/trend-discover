@@ -82,6 +82,14 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         run: () => navigate('/jobs'),
       },
       {
+        id: 'new-schedule',
+        label: 'New post schedule',
+        group: 'Create',
+        icon: NotePencilIcon,
+        keywords: 'automatic daily weekly linkedin',
+        run: () => navigate('/jobs/schedules/new'),
+      },
+      {
         id: 'settings',
         label: 'Settings',
         group: 'Go to',

@@ -14,6 +14,7 @@ import { PostStudioPage } from '@/features/studio/PostStudioPage'
 import { PostEditorPage } from '@/features/studio/PostEditorPage'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { JobsPage } from '@/features/jobs/JobsPage'
+import { ScheduleEditorPage } from '@/features/schedules/ScheduleEditorPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
 export default function App() {
@@ -33,6 +34,8 @@ export default function App() {
                   <Route path="/studio/:id" element={<PostEditorPage />} />
                   <Route path="/library" element={<LibraryPage />} />
                   <Route path="/jobs" element={<JobsPage />} />
+                  <Route path="/jobs/schedules/new" element={<ScheduleEditorPage />} />
+                  <Route path="/jobs/schedules/:id" element={<ScheduleEditorPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route
                     path="*"

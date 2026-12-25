@@ -27,7 +27,7 @@ export function FilterGroup<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('flex gap-0.5 rounded-md bg-surface-muted p-0.5', fill ? 'w-full' : 'w-fit')}
+      className={cn('flex flex-wrap gap-0.5 rounded-md bg-surface-muted p-0.5', fill ? 'w-full' : 'w-fit max-w-full')}
     >
       {options.map((option) => {
         const active = option.value === value
@@ -41,7 +41,7 @@ export function FilterGroup<T extends string>({
             title={option.title}
             onClick={() => !active && onChange(option.value)}
             className={cn(
-              'h-8 rounded-sm px-3 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              'h-8 rounded-sm px-3 text-sm whitespace-nowrap font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               fill && 'flex-1',
               active
                 ? 'bg-surface text-foreground shadow-[0_1px_2px_rgb(18_33_27/0.14)] dark:bg-popover'
