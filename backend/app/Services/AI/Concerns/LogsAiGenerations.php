@@ -3,6 +3,7 @@
 namespace App\Services\AI\Concerns;
 
 use App\Models\AiGeneration;
+use App\Services\AI\AIManager;
 use App\Services\AI\AiResponse;
 
 trait LogsAiGenerations

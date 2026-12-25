@@ -47,7 +47,7 @@ export const SCORE_HELP: Record<string, string> = {
   momentum: 'Buzz: engagement per hour since the story was first seen.',
   relevance: 'How well the story matches your technology and category list.',
   usefulness: 'Practical engineering value — tip/how-to phrasing gets a boost.',
-  focus: 'Alignment with your focus topics (Laravel, PHP/TS, React, Next.js, databases).',
+  focus: 'How well it matches the focus topics you chose in Settings.',
   novelty: 'Originality: how fresh and under-covered the story is — high means it is not everywhere yet.',
   saturation: 'Crowding: how much this topic is already discussed across sources. Lower is better.',
 }

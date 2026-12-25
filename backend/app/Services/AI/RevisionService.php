@@ -141,7 +141,7 @@ class RevisionService
      */
     private function researchFor(ContentPost $post): array
     {
-        $trend = $post->trend;
+        $trend = $post->trend()->withTrashed()->first();
 
         if ($trend === null) {
             return [];

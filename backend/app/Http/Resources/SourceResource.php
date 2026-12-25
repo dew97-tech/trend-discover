@@ -48,7 +48,6 @@ class SourceResource extends JsonResource
         return [
             'subreddits' => $config['subreddits'] ?? null,
             'tags' => $config['tags'] ?? null,
-            'watched_topics' => $config['watched_topics'] ?? null,
             'feeds' => array_column($config['feeds'] ?? [], 'name') ?: null,
             'min_points' => $config['min_points'] ?? null,
             'min_stars' => $config['min_stars'] ?? null,

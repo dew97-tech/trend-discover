@@ -7,7 +7,8 @@
  * Components use semantic tokens only, never raw hex.
  */
 
-:root {
+:root,
+[data-palette="ground"] {
   color-scheme: light;
 
   /* Ground and panels */
@@ -67,6 +68,7 @@
   --map-open: #17805a;
   --map-rest: #8a968f;
   --map-zone: #fdf0cd;
+  --map-ink: #ffffff;
 
   --code: #0d1117;
   --code-foreground: #e6edf3;
@@ -87,7 +89,8 @@
   --radius: 0.625rem;
 }
 
-.dark {
+.dark,
+.dark [data-palette="ground"] {
   color-scheme: dark;
 
   --background: #0d1411;
@@ -139,6 +142,7 @@
   --map-open: #3fae80;
   --map-rest: #6f7d76;
   --map-zone: #2a2412;
+  --map-ink: #06231a;
 
   --shadow-overlay: 0 16px 40px -16px rgb(0 0 0 / 0.75);
 }
@@ -192,6 +196,7 @@
   --color-map-open: var(--map-open);
   --color-map-rest: var(--map-rest);
   --color-map-zone: var(--map-zone);
+  --color-map-ink: var(--map-ink);
   --color-code: var(--code);
   --color-code-foreground: var(--code-foreground);
   --color-code-border: var(--code-border);

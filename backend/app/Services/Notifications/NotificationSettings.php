@@ -14,7 +14,7 @@ final class NotificationSettings
 
     private const DEFAULTS = [
         Notice::POST_READY => true,
-        Notice::SCHEDULE_FAILED => true,
+        Notice::WRITING_FAILED => true,
         'email_enabled' => false,
         'email' => null,
         'telegram_enabled' => false,
@@ -75,7 +75,7 @@ final class NotificationSettings
 
         return [
             Notice::POST_READY => $settings[Notice::POST_READY],
-            Notice::SCHEDULE_FAILED => $settings[Notice::SCHEDULE_FAILED],
+            Notice::WRITING_FAILED => $settings[Notice::WRITING_FAILED],
             'email_enabled' => $settings['email_enabled'],
             'email' => $settings['email'],
             // The default mailer only writes to a log file.

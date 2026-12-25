@@ -59,6 +59,8 @@ class SafeHttp
                 ->withOptions([
                     ...$options,
                     'allow_redirects' => false,
+                    // Uncompressed, so the size limit counts what is really read.
+                    'decode_content' => false,
                     'progress' => function ($total, $received) use (&$tooLarge): void {
                         if ($received > self::MAX_BYTES) {
                             $tooLarge = true;

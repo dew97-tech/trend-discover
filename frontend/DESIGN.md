@@ -14,9 +14,9 @@ nobody has claimed.
 
 ## Principles
 
-1. **Marigold means open ground, or where you are.** It marks the map zone, the "Open" tag and
+1. **The highlight colour means open ground, or where you are.** In the default theme it is marigold. It marks the map zone, the "Open" tag and
    the current page. Never use it for buttons, warnings or decoration.
-2. **Pine acts.** Primary buttons, links, selection and focus.
+2. **The main colour acts.** Primary buttons, links, selection and focus. Pine in the default theme.
 3. **Evidence sits beside the finding.** Details dock next to the list they came from. Dialogs
    are for short, separate tasks such as confirming a delete.
 4. **Work stays on screen.** Lists keep their rows while refreshing. Unsaved text survives a
@@ -38,7 +38,7 @@ nobody has claimed.
 
 ## Color
 
-Use semantic tokens. All are defined for light and dark in `src/index.css`.
+Use semantic tokens. The default theme defines them for light and dark in `src/index.css`.
 
 | Token | Use |
 |---|---|
@@ -48,6 +48,17 @@ Use semantic tokens. All are defined for light and dark in `src/index.css`.
 | `primary`, `signal`, `signal-soft` | Actions, links, selected rows |
 | `map-open`, `map-rest`, `map-zone` | Map marks and zone |
 | `success`, `warning`, `danger`, `info` + `-soft` | Status, always as a soft/strong pair with a label |
+
+### Themes
+
+`src/themes.css` sets the same tokens for five more themes, chosen by `data-palette` on `<html>` (or on
+any element, which is how Settings shows previews). Names are in `src/lib/palettes.ts`.
+
+- A theme changes the ground, rail, main colour, highlight and map. Status colours stay the same, except in
+  High contrast.
+- Set every colour again for dark mode.
+- `npm test` fails when a pair is hard to read (4.5:1 for text, 3:1 for shapes, 7:1 in High contrast) or
+  when open ground cannot be told from the rest.
 
 - Scores use one hue from light to dark. A low score is not an error, so it is never red.
 - Color never carries meaning alone. Statuses have words, ranked map marks have numbers.
@@ -68,7 +79,9 @@ They look low because the scorer rarely exceeds 60: a story in one of six source
 ## Layout
 
 - Desktop (`lg` and up): 224px rail plus content, `max-w-[1280px]`.
-- Phones: top bar and five bottom tabs. Settings live in the account menu.
+- Phones: top bar and five bottom tabs. Calendar and Settings live in the account menu.
+- The calendar is a month table on desktop and a list of days on phones. Dragging is a shortcut: the same
+  move always works from the post's dialog or a day's add button.
 - Trends docks a 420px inspector. Below `lg` it opens as a full-height dialog. The selected
   trend is in the URL (`/trends?trend=12`).
 - The editor puts writing on the left and Preview, Quality or Visuals on the right. On phones

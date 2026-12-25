@@ -39,6 +39,7 @@ import {
   type ContentPost,
   type PostGroup,
 } from '../trends/api'
+import { IdeaDialog } from '../ideas/IdeaDialog'
 import { FormatPickerDialog } from '../trends/FormatPickerDialog'
 import { POST_FILTERS } from '@/lib/post-status'
 
@@ -64,6 +65,7 @@ export function PostStudioPage() {
   const tab = searchParams.get('tab') ?? 'active'
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [debounced, setDebounced] = useState(() => searchParams.get('q') ?? '')
+  const [ideaOpen, setIdeaOpen] = useState(false)
   const [pickerTrendId, setPickerTrendId] = useState<number | null>(null)
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -83,6 +85,15 @@ export function PostStudioPage() {
     if (debounced) params.set('q', debounced)
     setSearchParams(params, { replace: true })
   }, [tab, debounced, setSearchParams])
+
+  // Other pages link here with ?new=idea to open the dialog.
+  useEffect(() => {
+    if (searchParams.get('new') !== 'idea') return
+    setIdeaOpen(true)
+    const params = new URLSearchParams(searchParams)
+    params.delete('new')
+    setSearchParams(params, { replace: true })
+  }, [searchParams, setSearchParams])
 
   function setTab(next: string) {
     const params = new URLSearchParams(searchParams)
@@ -207,17 +218,18 @@ export function PostStudioPage() {
     <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Studio"
-        description="Posts grouped by the trend they came from, so you can compare versions and keep the best one."
+        description="Posts grouped by the trend or idea they came from, so you can compare versions and keep the best one."
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => load()}
-            title="Reload the list"
-          >
-            <ArrowsClockwiseIcon className="size-3.5" />
-            Refresh
-          </Button>
+          <>
+            <Button variant="outline" size="sm" onClick={() => load()} title="Reload the list">
+              <ArrowsClockwiseIcon className="size-3.5" />
+              Refresh
+            </Button>
+            <Button size="sm" onClick={() => setIdeaOpen(true)}>
+              <NotePencilIcon />
+              Write from your idea
+            </Button>
+          </>
         }
       />
 
@@ -252,7 +264,7 @@ export function PostStudioPage() {
           description={
             debounced
               ? 'Try another word.'
-              : 'Pick a trend and press Write a post. Each version you create is grouped here.'
+              : 'Pick a trend, or write from your own idea. Each version you create is grouped here.'
           }
           action={
             <Button asChild size="sm" variant="outline">
@@ -297,6 +309,8 @@ export function PostStudioPage() {
           ) : null}
         </>
       )}
+
+      <IdeaDialog open={ideaOpen} onOpenChange={setIdeaOpen} onQueued={() => setTimeout(() => load(), 1500)} />
 
       <FormatPickerDialog
         trendId={pickerTrendId ?? 0}
@@ -347,7 +361,9 @@ function TrendGroupCard({
   onDeletePost,
   onDeleteGroup,
 }: GroupCardProps) {
+  const own = group.trend.origin === 'manual'
   const details = [
+    own ? 'Your idea' : null,
     group.trend.category?.name ?? 'General',
     group.trend.hack_style ? 'Practical tip' : null,
     group.trend.deleted ? 'Trend removed' : null,
@@ -356,7 +372,7 @@ function TrendGroupCard({
   return (
     <Card className="gap-0 overflow-hidden p-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3">
-        <ScorePill score={group.trend.trend_score} />
+        {own ? null : <ScorePill score={group.trend.trend_score} />}
         <div className="min-w-48 flex-1">
           <h2 className="text-base leading-snug font-semibold tracking-tight">{group.trend.title}</h2>
           <p className="text-xs text-muted-foreground">{details.join(', ')}</p>
@@ -368,7 +384,7 @@ function TrendGroupCard({
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Trend actions">
+              <Button variant="ghost" size="icon-sm" aria-label={own ? 'Idea actions' : 'Trend actions'}>
                 <DotsThreeIcon className="size-4" />
               </Button>
             </DropdownMenuTrigger>

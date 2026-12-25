@@ -11,6 +11,7 @@ use App\Jobs\GeneratePostJob;
 use App\Models\Category;
 use App\Models\SourceItem;
 use App\Models\Trend;
+use App\Services\AI\PostGenerationService;
 use App\Support\FocusTopics;
 use App\Models\Technology;
 use Illuminate\Support\Facades\Log;
@@ -161,7 +162,7 @@ class TrendController extends Controller
         ]);
     }
 
-    public function generate(\App\Http\Requests\GeneratePostRequest $request, int $id): JsonResponse
+    public function generate(\App\Http\Requests\GeneratePostRequest $request, int $id, PostGenerationService $writer): JsonResponse
     {
         $trend = $this->trends->findWithRelations($id);
 
@@ -173,9 +174,22 @@ class TrendController extends Controller
             angle: $request->input('angle'),
         );
 
-        $queued = \App\Support\UniqueJobDispatcher::dispatch(
-            new GeneratePostJob($id, $spec, force: (bool) $request->boolean('force')),
-        );
+        $force = $request->boolean('force');
+
+        // Say so now. The job checks again, but nobody is watching it.
+        if (! $force) {
+            if ($writer->limitReached($trend)) {
+                return response()->json(['message' => 'This trend already has the most posts allowed. Delete one, or raise the limit in Settings under Usage limits.'], 422);
+            }
+
+            // Asking for a style that was used before means wanting another one.
+            // Without force the job would find the old post and stop there.
+            $force = $trend->posts()
+                ->where(['format' => $spec->format, 'tone' => $spec->tone, 'angle' => $spec->angle])
+                ->exists();
+        }
+
+        $queued = \App\Support\UniqueJobDispatcher::dispatch(new GeneratePostJob($id, $spec, force: $force));
 
         if (! $queued) {
             Log::channel('pipeline')->warning('[TrendController] generate skipped — identical job already queued', [

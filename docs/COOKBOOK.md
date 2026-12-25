@@ -184,8 +184,8 @@ exactly once.
 
 - Force a format: `--format=debugging_story` / `case_study` / `engineering_lesson` /
   `performance_breakdown` (see `app/Enums/ContentFormat.php` for all 17).
-- Bias the trends themselves with `config/trending.php`: add `hack_keywords` or focus
-  technology slugs, then `php artisan trends:reclassify` to re-tag existing trends.
+- Bias the trends themselves: choose focus topics in Settings, or add
+  `hack_keywords` in `config/trending.php`.
 - Tighten the pool: raise the usefulness threshold in
   `TrendRepository::dailyCandidates()` (`>= 55`) or lower the saturation ceiling.
 
@@ -274,7 +274,8 @@ php artisan queue:work --stop-when-empty
 | Per-run log API | `app/Http/Controllers/Api/JobRunController.php` |
 | Post quality rules | `app/Services/AI/QualityGateService.php` |
 | Content formats + prompts | `app/Enums/ContentFormat.php`, `config/prompts.php` |
-| Focus topics + hack keywords | `config/trending.php` |
+| Focus topics | Settings, Focus topics |
+| Hack keywords | `config/trending.php` |
 | Schedule | `routes/console.php` |
 | Exports | `storage/app/private/daily-posts/` |
 | Job logs | `storage/logs/jobs/` |

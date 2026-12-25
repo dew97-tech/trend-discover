@@ -69,6 +69,10 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | D29 | Security hardening | Every account shares all data, so open registration gave strangers full access: it now closes after the first account. The bearer token moved from `localStorage` to an HttpOnly cookie with CSRF checks. Sign-in is limited per normalised email and per IP and takes equal time for unknown emails. All AI jobs honour the daily budget. Regression tests: `SecurityHardeningTest` |
 | D30 | "Open Ground" redesign (D25 superseded) | The UI now answers the product's question directly: a map of score against crowding. Pine and marigold, one typeface, side rail, docked inspectors, live preview beside the editor |
 | D31 | Post schedules replace the fixed 02:30 job | Days, time, zone, topic, style, tags and images are user settings. Posts are written for review and never sent to LinkedIn. Also fixed: one failed source used to cancel trend detection for the night, and `retry_after` was shorter than the job timeouts |
+| D32 | Own ideas are trends with `origin = manual` | Research, writing, quality checks and Studio work unchanged. Lists, scoring, grouping and clean-up use `Trend::collected()`, so ideas never compete with the news |
+| D33 | The server opens pasted addresses only through `SafeHttp` | It refuses private networks, checks every redirect and pins the connection to the checked address. RSS collection uses it too |
+| D34 | Focus topics, technologies and feeds live in the database | Seeders only add what is missing, so seeding again never undoes a choice made in Settings. `config/trending.php` holds the defaults |
+| D35 | The calendar plans, it does not publish | A day is a date without a time. Publishing stays a human step |
 
 ## 4. Progress Status
 
@@ -92,8 +96,10 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | U2 | "Open Ground" UI redesign (`frontend/DESIGN.md`, D30) | ✅ complete |
 | P15 | Post schedules: configurable automatic posts with tags and images (D31) | ✅ complete |
 | Q1 | Quality of life: writing style, versions, status warning, undo, search, one-command start (`docs/IDEAS.md`) | ✅ complete |
+| Q2 | Own ideas and links, feeds and topics in Settings, calendar, notifications, bulk actions, themes (D32 to D35) | ✅ complete |
+| Q3 | Tests for every job, command, collector, the AI provider and all screens | ✅ complete |
 | P13 | Publishing channel abstraction + settings toggles (optional) | ⬜ next |
-| P14 | Pest/Vitest tests, query profiling pass, hardening | ⬜ |
+| P14 | Query profiling pass | ⬜ |
 
 ### Current system state (verified 2026-09-12)
 

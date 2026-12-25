@@ -99,14 +99,14 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, on
       .then(() => {
         setConfirmDelete(false)
         onDeleted(trendId)
-        toast.success('Trend removed.', {
+        toast.success(trend?.origin === 'manual' ? 'Idea deleted.' : 'Trend removed.', {
           duration: 10_000,
           action: {
             label: 'Undo',
             onClick: () =>
               restoreTrend(trendId)
                 .then(() => {
-                  toast.success('Trend is back.')
+                  toast.success('It is back.')
                   onRestored(trendId)
                 })
                 .catch(() => toast.error('Could not bring the trend back.')),
@@ -139,11 +139,14 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, on
     )
   }
 
+  const own = trend.origin === 'manual'
+  const article = own ? safeUrl(trend.source_url) : null
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="space-y-3 border-b border-border p-5">
         <div className="flex items-start gap-3">
-          <ScorePill score={trend.scores.trend} className="mt-0.5" />
+          {own ? null : <ScorePill score={trend.scores.trend} className="mt-0.5" />}
           <h2 className="min-w-0 flex-1 text-lg leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]">
             {trend.title}
           </h2>
@@ -152,15 +155,29 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, on
           </Button>
         </div>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <CrowdingTag saturation={trend.scores.saturation} />
+          {own ? <span>Your idea</span> : <CrowdingTag saturation={trend.scores.saturation} />}
           <span>{trend.category?.name ?? 'General'}</span>
-          <span>
-            {trend.item_count} mention{trend.item_count === 1 ? '' : 's'}
-          </span>
+          {own ? null : (
+            <span>
+              {trend.item_count} mention{trend.item_count === 1 ? '' : 's'}
+            </span>
+          )}
           {trend.first_seen_at ? (
             <span>first seen {new Date(trend.first_seen_at).toLocaleDateString()}</span>
           ) : null}
         </p>
+
+        {article ? (
+          <a
+            href={article}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-signal underline"
+          >
+            Read the article
+            <LinkIcon className="size-3.5" />
+          </a>
+        ) : null}
 
         {/* Set by hand; automation never changes it. */}
         <FilterGroup
@@ -178,40 +195,44 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, on
       </header>
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
-        {trend.summary ? (
-          <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">{trend.summary}</p>
+        {(own ? trend.idea : trend.summary) ? (
+          <p className="text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+            {own ? trend.idea : trend.summary}
+          </p>
         ) : null}
 
-        <section className="space-y-2.5">
-          <h3 className="text-sm font-semibold">Why it scored this way</h3>
-          <dl className="space-y-2">
-            {DIMENSIONS.map((key) => {
-              const value = trend.scores[key] ?? 0
+        {own ? null : (
+          <section className="space-y-2.5">
+            <h3 className="text-sm font-semibold">Why it scored this way</h3>
+            <dl className="space-y-2">
+              {DIMENSIONS.map((key) => {
+                const value = trend.scores[key] ?? 0
 
-              return (
-                <div key={key} className="flex items-center gap-3">
-                  <dt className="flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground">
-                    {SCORE_LABELS[key]}
-                    <HelpTip text={SCORE_HELP[key]} />
-                  </dt>
-                  <dd className="flex min-w-0 flex-1 items-center gap-3">
-                    <Progress
-                      value={value}
-                      aria-label={SCORE_LABELS[key]}
-                      className={cn(
-                        'min-w-0 flex-1',
-                        key === 'saturation' && '[&>[data-slot=progress-indicator]]:bg-map-rest',
-                      )}
-                    />
-                    <span className="w-7 text-right text-sm">{Math.round(value)}</span>
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-        </section>
+                return (
+                  <div key={key} className="flex items-center gap-3">
+                    <dt className="flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground">
+                      {SCORE_LABELS[key]}
+                      <HelpTip text={SCORE_HELP[key]} />
+                    </dt>
+                    <dd className="flex min-w-0 flex-1 items-center gap-3">
+                      <Progress
+                        value={value}
+                        aria-label={SCORE_LABELS[key]}
+                        className={cn(
+                          'min-w-0 flex-1',
+                          key === 'saturation' && '[&>[data-slot=progress-indicator]]:bg-map-rest',
+                        )}
+                      />
+                      <span className="w-7 text-right text-sm">{Math.round(value)}</span>
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </section>
+        )}
 
-        {trend.sources.length > 0 ? (
+        {!own && trend.sources.length > 0 ? (
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Where it was mentioned</h3>
             <ul className="-mx-2">
@@ -264,7 +285,7 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, on
           className="-ml-2.5 text-muted-foreground hover:text-danger"
           onClick={() => setConfirmDelete(true)}
         >
-          Remove this trend
+          {own ? 'Delete this idea' : 'Remove this trend'}
         </Button>
       </div>
 
@@ -273,18 +294,20 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, on
           <SparkleIcon className="size-4" />
           Write a post
         </Button>
-        <Button variant="outline" onClick={handleRescore} disabled={rescoring}>
-          <ArrowsClockwiseIcon className={cn('size-4', rescoring && 'animate-spin')} />
-          Rescore
-        </Button>
+        {own ? null : (
+          <Button variant="outline" onClick={handleRescore} disabled={rescoring}>
+            <ArrowsClockwiseIcon className={cn('size-4', rescoring && 'animate-spin')} />
+            Rescore
+          </Button>
+        )}
       </footer>
 
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Remove this trend?"
-        description={`It disappears from every list. Its ${trend.item_count} mentions can group into new trends, and posts already written stay in Studio.`}
-        confirmLabel="Remove trend"
+        title={own ? 'Delete this idea?' : 'Remove this trend?'}
+        description={own ? 'Posts already written from it stay in Studio.' : `It disappears from every list. Its ${trend.item_count} mentions can group into new trends, and posts already written stay in Studio.`}
+        confirmLabel={own ? 'Delete idea' : 'Remove trend'}
         onConfirm={handleDelete}
         loading={deleting}
       />

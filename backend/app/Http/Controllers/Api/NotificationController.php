@@ -49,7 +49,7 @@ class NotificationController extends Controller
     {
         NotificationSettings::update($request->validate([
             Notice::POST_READY => ['sometimes', 'boolean'],
-            Notice::SCHEDULE_FAILED => ['sometimes', 'boolean'],
+            Notice::WRITING_FAILED => ['sometimes', 'boolean'],
             'email_enabled' => ['sometimes', 'boolean'],
             'email' => ['sometimes', 'nullable', 'required_if_accepted:email_enabled', 'string', 'email', 'max:255'],
             'telegram_enabled' => ['sometimes', 'boolean'],

@@ -16,18 +16,14 @@ accounts or several parts.
 | Undo removing a trend | The API could restore trends, the app could not |
 | Search everything with ⌘K | It only found pages, and trend search missed partial and short words |
 | `php artisan dev` | Starting the app took four terminals |
+| Write from your own idea or a link | Every post had to come from a collected trend |
+| Feeds and focus topics in Settings | They were in code |
+| Content calendar | Ready posts had no day |
+| Notifications | You had to open the app to find out |
+| Bulk actions in the Library | One post at a time |
+| Six colour themes | Only one, in light and dark |
 
-## Next, in this order
-
-| # | Feature | Today | Size |
-|---|---|---|---|
-| 1 | **Write from your own idea or a link.** Paste a thought or an article and get a researched draft | Every post must come from a collected trend | M |
-| 2 | **Manage feeds and focus topics in Settings.** Add an RSS feed or YouTube channel, choose your topics | Feeds are in a seeder and topics in `config/trending.php` | M |
-| 3 | **Content calendar.** Give each ready post a day, see the week, spot gaps | Ready posts have no date | M |
-| 4 | **Tell me when a post is ready.** Email, Telegram or desktop notification | You have to open the app to find out | S |
-| 5 | **Bulk actions in the Library.** Archive, delete or change status for several posts | One at a time | S |
-
-## Later
+## Next
 
 | Feature | Why it might be worth it | Size |
 |---|---|---|

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\PostStatus;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -59,15 +58,5 @@ class ContentPost extends Model
     public function revisions(): HasMany
     {
         return $this->hasMany(PostRevision::class);
-    }
-
-    public function scopeInLibrary(Builder $query): Builder
-    {
-        return $query->whereIn('status', [
-            PostStatus::Draft,
-            PostStatus::Review,
-            PostStatus::Ready,
-            PostStatus::Published,
-        ]);
     }
 }

@@ -13,6 +13,10 @@ class TrendResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'summary' => $this->when($request->routeIs('trends.show'), $this->summary),
+            'origin' => $this->origin,
+            'source_url' => $this->source_url,
+            // What the author typed, without the notes added for the AI.
+            'idea' => $this->when($request->routeIs('trends.show'), $this->metrics['idea'] ?? null),
             'status' => $this->status->value,
             'workflow_status' => $this->workflow_status->value,
             'workflow_status_label' => $this->workflow_status->label(),

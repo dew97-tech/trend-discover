@@ -50,6 +50,17 @@ class QualityOfLifeTest extends TestCase
 
     // ── Is everything running? ──────────────────────────────────────
 
+    public function test_a_scheduler_that_just_started_counts_as_running(): void
+    {
+        $this->getJson('/api/system/status')->assertJsonPath('scheduler.running', false);
+
+        event(new \Illuminate\Console\Events\CommandStarting('list', new \Symfony\Component\Console\Input\ArrayInput([]), new \Symfony\Component\Console\Output\NullOutput));
+        $this->getJson('/api/system/status')->assertJsonPath('scheduler.running', false);
+        event(new \Illuminate\Console\Events\CommandStarting('schedule:work', new \Symfony\Component\Console\Input\ArrayInput([]), new \Symfony\Component\Console\Output\NullOutput));
+
+        $this->getJson('/api/system/status')->assertJsonPath('scheduler.running', true);
+    }
+
     public function test_status_reports_what_is_not_running(): void
     {
         config(['queue.default' => 'database']);

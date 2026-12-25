@@ -77,7 +77,7 @@ class PostSchedule extends Model
     {
         $this->forceFill(['last_error' => $reason])->save();
 
-        Notifier::send(Notice::SCHEDULE_FAILED, "{$this->name} could not write a post", $reason, '/jobs');
+        Notifier::send(Notice::WRITING_FAILED, "{$this->name} could not write a post", $reason, '/jobs');
     }
 
     public function category(): BelongsTo

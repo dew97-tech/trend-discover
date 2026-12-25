@@ -73,7 +73,7 @@ class NotificationTest extends TestCase
         (new WriteScheduledPostsJob(999))->failed(new \RuntimeException('x'));
 
         $notice = Notice::query()->sole();
-        $this->assertSame(['schedule_failed', 'Weekly could not write a post', '/jobs'], [$notice->type, $notice->title, $notice->path]);
+        $this->assertSame(['writing_failed', 'Weekly could not write a post', '/jobs'], [$notice->type, $notice->title, $notice->path]);
         $this->assertStringContainsString('No unused trend', $notice->body);
     }
 
@@ -99,7 +99,7 @@ class NotificationTest extends TestCase
 
     public function test_switched_off_notices_are_not_created(): void
     {
-        $this->patchJson('/api/notifications/settings', ['post_ready' => false])->assertOk()->assertJsonPath('post_ready', false)->assertJsonPath('schedule_failed', true);
+        $this->patchJson('/api/notifications/settings', ['post_ready' => false])->assertOk()->assertJsonPath('post_ready', false)->assertJsonPath('writing_failed', true);
 
         Notifier::send(Notice::POST_READY, 'Nope');
 

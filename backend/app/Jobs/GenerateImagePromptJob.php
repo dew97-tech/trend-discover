@@ -85,7 +85,8 @@ class GenerateImagePromptJob implements ShouldBeUnique, ShouldQueue
             $image = ContentImage::query()
                 ->where('content_post_id', $this->postId)
                 ->where('type', \App\Enums\ImageType::Prompt->value)
-                ->where('status', 'pending')
+                // A second attempt finds the row its first attempt marked failed.
+                ->whereIn('status', ['pending', 'failed'])
                 ->orderByDesc('id')
                 ->first();
 

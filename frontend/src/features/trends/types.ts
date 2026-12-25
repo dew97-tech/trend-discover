@@ -15,6 +15,10 @@ export interface Trend {
   id: number
   title: string
   summary?: string | null
+  /** 'manual' topics are the author's own ideas and links. */
+  origin?: 'collected' | 'manual'
+  source_url?: string | null
+  idea?: string | null
   status: string
   workflow_status: 'draft' | 'ready' | 'posted'
   workflow_status_label?: string

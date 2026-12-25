@@ -112,7 +112,7 @@ class QualityGateService
 
         foreach (self::BANNED_OPENERS as $banned) {
             if (str_starts_with($opener, $banned)) {
-                $issues[] = "Banned opener pattern: \"$banned…\".";
+                $issues[] = "Banned opener pattern: \"{$banned}…\".";
                 break;
             }
         }
@@ -153,7 +153,7 @@ class QualityGateService
             $this->logGeneration(
                 provider: class_basename($this->manager->provider()),
                 kind: 'quality',
-                idempotencyKey: hash('sha256', 'quality|'.$post->id.'|'.$post->updated_at?->getTimestampMs()),
+                idempotencyKey: hash('sha256', 'quality|'.$post->id.'|'.uniqid()),
                 requestHash: hash('sha256', substr($post->body, 0, 2000)),
                 response: $response,
                 postId: $post->id,

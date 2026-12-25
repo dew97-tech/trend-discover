@@ -208,7 +208,7 @@ export function OpenGroundMap({ trends, ranked }: Props) {
                       <text
                         dy="0.35em"
                         textAnchor="middle"
-                        className="fill-white text-xs font-bold dark:fill-[#06231a]"
+                        className="fill-map-ink text-xs font-bold"
                       >
                         {rank}
                       </text>

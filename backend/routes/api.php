@@ -64,7 +64,7 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
 
     Route::get('/taxonomy', [TrendController::class, 'taxonomy']);
     Route::get('/trends', [TrendController::class, 'index']);
-    Route::get('/trends/{id}', [TrendController::class, 'show']);
+    Route::get('/trends/{id}', [TrendController::class, 'show'])->name('trends.show');
     Route::post('/trends/{id}/rescore', [TrendController::class, 'rescore'])->middleware('throttle:ai');
     Route::patch('/trends/{id}/workflow-status', [TrendController::class, 'updateWorkflowStatus']);
     Route::post('/trends/{id}/generate', [TrendController::class, 'generate'])->middleware('throttle:ai');
@@ -108,6 +108,7 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
 
     Route::get('/posts', [PostController::class, 'index']);
     Route::post('/posts/bulk', [PostController::class, 'bulk']);
+    Route::post('/posts/bulk/undo', [PostController::class, 'undoBulk']);
     Route::get('/posts/grouped', [PostController::class, 'grouped']);
     Route::delete('/posts', [PostController::class, 'destroyByTrend']);
     Route::get('/posts/{id}', [PostController::class, 'show']);

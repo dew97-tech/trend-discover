@@ -67,7 +67,7 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
             if (! $this->force && $generation->limitReached($trend)) {
                 $log->error('blocked — generation limit reached for this trend');
                 $runs->finish($run, JobRun::STATUS_FAILED, error: 'Generation limit reached for this trend.');
-                $this->reportToSchedule('Generation limit reached for this trend.');
+                $this->reportFailure('Generation limit reached for this trend.');
 
                 return;
             }
@@ -75,7 +75,7 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
             if (PostGenerationService::dailyBudgetRemaining() <= 0) {
                 $log->error('blocked — daily AI call budget exhausted');
                 $runs->finish($run, JobRun::STATUS_FAILED, error: 'Daily AI call budget exhausted.');
-                $this->reportToSchedule('The daily AI call budget ran out before every post was written.');
+                $this->reportFailure('The daily AI call budget ran out. Raise it in Settings, or try again tomorrow.');
 
                 return;
             }
@@ -157,7 +157,7 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
     /** Runs once every attempt has failed. */
     public function failed(?\Throwable $e): void
     {
-        $this->reportToSchedule($e?->getMessage() ?? 'Writing a post failed.');
+        $this->reportFailure($e?->getMessage() ?? 'Writing a post failed.');
     }
 
     private function schedule(): ?PostSchedule
@@ -168,8 +168,19 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
         return $id === null ? null : PostSchedule::query()->find($id);
     }
 
-    private function reportToSchedule(string $error): void
+    private function reportFailure(string $error): void
     {
-        $this->schedule()?->recordFailure($error);
+        if ($schedule = $this->schedule()) {
+            $schedule->recordFailure($error);
+
+            return;
+        }
+
+        // Links back to the topic, where writing can be tried again.
+        $title = Trend::query()->whereKey($this->trendId)->value('title');
+
+        if ($title !== null) {
+            Notifier::send(Notice::WRITING_FAILED, 'A post could not be written', "{$title}\n{$error}", "/trends?trend={$this->trendId}");
+        }
     }
 }

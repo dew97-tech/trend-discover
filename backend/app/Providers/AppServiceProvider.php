@@ -6,6 +6,7 @@ use App\Support\Heartbeat;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -38,6 +39,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // The scheduler first acts on the next full minute. Without this, a fresh
+        // start would look like it was not running until then.
+        Event::listen(function (CommandStarting $event): void {
+            if ($event->command === 'schedule:work') {
+                Heartbeat::beat(Heartbeat::SCHEDULER);
+            }
+        });
+
         Event::listen(Looping::class, fn () => Heartbeat::beat(Heartbeat::WORKER));
 
         // `php artisan dev` starts everything the app needs in one terminal.

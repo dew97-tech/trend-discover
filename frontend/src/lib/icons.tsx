@@ -9,6 +9,7 @@ import {
   ArrowRight01Icon,
   ArrowUp01Icon,
   Books01Icon,
+  Calendar03Icon,
   Cancel01Icon,
   CheckmarkCircle02Icon,
   CircleIcon as CircleShape,
@@ -32,6 +33,7 @@ import {
   MagicWand01Icon,
   Moon02Icon,
   MoreHorizontalIcon,
+  Notification03Icon,
   PlayIcon as PlayShape,
   PlusSignIcon,
   QuillWrite01Icon,
@@ -69,7 +71,9 @@ function icon(shape: IconSvgElement): Icon {
 
 export const ArrowLeftIcon = icon(ArrowLeft02Icon)
 export const ArrowsClockwiseIcon = icon(RefreshIcon)
+export const BellIcon = icon(Notification03Icon)
 export const BooksIcon = icon(Books01Icon)
+export const CalendarIcon = icon(Calendar03Icon)
 export const CaretDownIcon = icon(ArrowDown01Icon)
 export const CaretRightIcon = icon(ArrowRight01Icon)
 export const CaretUpIcon = icon(ArrowUp01Icon)

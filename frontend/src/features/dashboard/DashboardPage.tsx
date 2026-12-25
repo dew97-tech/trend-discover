@@ -197,7 +197,7 @@ export function DashboardPage() {
                     <li key={trend.id} className="flex items-center gap-3 py-3 last:pb-0">
                       <span
                         aria-hidden
-                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-map-open text-xs font-bold text-white dark:text-[#06231a]"
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-map-open text-xs font-bold text-map-ink"
                       >
                         {index + 1}
                       </span>

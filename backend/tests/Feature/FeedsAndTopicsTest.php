@@ -78,7 +78,8 @@ class FeedsAndTopicsTest extends TestCase
         $this->postJson('/api/feeds', ['url' => 'https://blog.example.com/', 'name' => 'Chosen name'])->assertCreated();
         $this->postJson('/api/feeds', ['url' => 'plain.example.com/about'])->assertCreated();
 
-        $this->assertSame([
+        // Equal, not same: MySQL returns JSON keys in its own order.
+        $this->assertEquals([
             ['name' => 'Chosen name', 'url' => 'https://blog.example.com/posts.xml'],
             ['name' => 'Guessed it', 'url' => 'https://plain.example.com/rss.xml'],
         ], $this->feedsOf('engineering-rss'));
@@ -201,6 +202,14 @@ class FeedsAndTopicsTest extends TestCase
         $this->patchJson('/api/settings', ['focus' => ['technology_slugs' => ['nope'], 'category_slugs' => []]])->assertUnprocessable();
     }
 
+    public function test_every_default_focus_topic_exists(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertEqualsCanonicalizing(FocusTopics::technologies(), Technology::query()->whereIn('slug', FocusTopics::technologies())->pluck('slug')->all());
+        $this->assertEqualsCanonicalizing(FocusTopics::categories(), Category::query()->whereIn('slug', FocusTopics::categories())->pluck('slug')->all());
+    }
+
     public function test_technologies_can_be_added_matched_and_removed(): void
     {
         $trend = Trend::query()->create(['title' => 'Why C# records matter', 'status' => 'discovered']);
@@ -219,5 +228,6 @@ class FeedsAndTopicsTest extends TestCase
         $this->assertNotContains('C#', array_column($this->getJson('/api/taxonomy')->json('technologies'), 'name'));
 
         $this->postJson('/api/technologies', ['name' => 'C#'])->assertCreated()->assertJsonPath('data.id', $id);
+        $this->assertSame(['csharp'], Technology::query()->find($id)->aliases);
     }
 }

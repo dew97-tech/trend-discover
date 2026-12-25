@@ -117,6 +117,22 @@ class CalendarAndBulkTest extends TestCase
         $this->postJson('/api/posts/bulk', ['ids' => [$a->id], 'action' => 'status', 'status' => 'ready'])->assertJsonPath('message', '1 post moved to Ready.');
     }
 
+    public function test_undo_restores_each_status_and_the_original_posted_date(): void
+    {
+        $posted = $this->makePost(['status' => 'published', 'published_at' => '2026-01-05 09:30:00']);
+        $draft = $this->makePost(['status' => 'draft']);
+
+        $undo = $this->postJson('/api/posts/bulk', ['ids' => [$posted->id, $draft->id], 'action' => 'status', 'status' => 'archived'])
+            ->assertOk()->assertJsonCount(2, 'undo')->json('undo');
+        $this->assertNull($posted->refresh()->published_at);
+
+        $this->postJson('/api/posts/bulk/undo', ['posts' => $undo])->assertOk();
+
+        $this->assertSame(['published', '2026-01-05 09:30:00'], [$posted->refresh()->status->value, $posted->published_at->toDateTimeString()]);
+        $this->assertSame(['draft', null], [$draft->refresh()->status->value, $draft->published_at]);
+        $this->postJson('/api/posts/bulk/undo', ['posts' => [['id' => 1, 'status' => 'nope']]])->assertUnprocessable();
+    }
+
     public function test_several_posts_are_deleted_with_their_files(): void
     {
         Storage::fake('public');

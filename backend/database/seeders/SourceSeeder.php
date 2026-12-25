@@ -30,7 +30,6 @@ class SourceSeeder extends Seeder
                 'config' => [
                     'trending_window_days' => 7,
                     'min_stars' => 150,
-                    'watched_topics' => ['laravel', 'react', 'nextjs', 'typescript', 'php', 'mysql', 'database', 'performance'],
                     'release_repos' => ['laravel/framework', 'facebook/react', 'vercel/next.js', 'microsoft/TypeScript', 'php/php-src'],
                     'rate_limit_per_hour' => 60,
                 ],

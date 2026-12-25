@@ -44,7 +44,7 @@ const FOCUS_CHIPS = [
   { slug: 'laravel', label: 'Laravel' },
   { slug: 'mysql', label: 'MySQL' },
   { slug: 'react', label: 'React' },
-  { slug: 'next-js', label: 'Next.js' },
+  { slug: 'nextjs', label: 'Next.js' },
   { slug: 'php', label: 'PHP' },
   { slug: 'typescript', label: 'TypeScript' },
 ]

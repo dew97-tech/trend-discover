@@ -13,7 +13,7 @@ class Notice extends Model
 
     public const POST_READY = 'post_ready';
 
-    public const SCHEDULE_FAILED = 'schedule_failed';
+    public const WRITING_FAILED = 'writing_failed';
 
     private const KEEP_DAYS = 60;
 

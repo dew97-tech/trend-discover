@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BooksIcon,
+  CalendarIcon,
   CrosshairIcon,
   GearSixIcon,
   MoonIcon,
@@ -77,12 +78,28 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         run: () => navigate('/library'),
       },
       {
+        id: 'calendar',
+        label: 'Calendar',
+        group: 'Go to',
+        icon: CalendarIcon,
+        keywords: 'plan day week month',
+        run: () => navigate('/calendar'),
+      },
+      {
         id: 'jobs',
         label: 'Automation',
         group: 'Go to',
         icon: PulseIcon,
         keywords: 'pipeline runs logs',
         run: () => navigate('/jobs'),
+      },
+      {
+        id: 'new-idea',
+        label: 'Write from your idea',
+        group: 'Create',
+        icon: NotePencilIcon,
+        keywords: 'link article url new post',
+        run: () => navigate('/studio?new=idea'),
       },
       {
         id: 'new-schedule',
@@ -97,7 +114,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         label: 'Settings',
         group: 'Go to',
         icon: GearSixIcon,
-        keywords: 'models sources configuration',
+        keywords: 'models sources feeds topics theme colours notifications configuration',
         run: () => navigate('/settings'),
       },
       {

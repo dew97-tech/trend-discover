@@ -42,7 +42,9 @@ class ImagePromptService
     public function buildPrompt(ContentPost $post): array
     {
         // Re-use research as grounding so the prompt stays relevant to content.
-        ['research' => $research] = app(ResearchService::class)->getOrGenerate($post->trend);
+        // Trends are hidden after a few days, but their posts stay.
+        $trend = $post->trend()->withTrashed()->firstOrFail();
+        ['research' => $research] = app(ResearchService::class)->getOrGenerate($trend);
 
         $prompt = $this->prompts->render('image_prompt.user', [
             'post_summary' => str(($post->hook ?? '').' '.($post->title ?? '').' '.mb_substr($post->body, 0, 800)),

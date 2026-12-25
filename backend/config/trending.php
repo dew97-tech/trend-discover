@@ -21,7 +21,7 @@ return [
             'laravel',
             'php',
             'react',
-            'next-js',
+            'nextjs',
             'typescript',
             'mysql',
             'mariadb',

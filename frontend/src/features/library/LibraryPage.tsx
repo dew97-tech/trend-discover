@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BooksIcon, CircleNotchIcon, MagnifyingGlassIcon } from '@/lib/icons'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { BooksIcon, CalendarIcon, CircleNotchIcon, MagnifyingGlassIcon } from '@/lib/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,7 +21,15 @@ import { LoadFailed } from '@/components/shared/LoadFailed'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { CONTENT_FORMATS } from '@/lib/content-formats'
-import { deletePost, fetchPosts, updatePostStatus, type ContentPost } from '../trends/api'
+import {
+  deletePosts,
+  fetchPosts,
+  changeStatusOfPosts,
+  undoStatusChange,
+  updatePostStatus,
+  type ContentPost,
+} from '../trends/api'
+import { BulkBar } from './BulkBar'
 import { POST_FILTERS } from '@/lib/post-status'
 
 const TAB_FILTERS: Record<string, string> = {
@@ -30,6 +38,9 @@ const TAB_FILTERS: Record<string, string> = {
   archived: 'archived',
   all: '',
 }
+
+/** The server changes at most this many at once. */
+const BULK_LIMIT = 100
 
 export function LibraryPage() {
   const navigate = useNavigate()
@@ -42,10 +53,14 @@ export function LibraryPage() {
   const [format, setFormat] = useState(() => searchParams.get('format') ?? 'all')
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [debounced, setDebounced] = useState(() => searchParams.get('q') ?? '')
-  const [pendingDelete, setPendingDelete] = useState<ContentPost | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<ContentPost[]>([])
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
+  const [changing, setChanging] = useState(false)
+  const lastPicked = useRef<number | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [failed, setFailed] = useState(false)
   const request = useRef(0)
+  const reload = useRef<() => void>(() => undefined)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 350)
@@ -105,8 +120,62 @@ export function LibraryPage() {
   useEffect(() => {
     setPosts(null)
     setFailed(false)
+    setSelected(new Set())
+    lastPicked.current = null
     load()
   }, [load])
+
+  // An Undo toast can outlive the filters it was made under.
+  reload.current = () => load()
+
+  const chosen = (posts ?? []).filter((post) => selected.has(post.id))
+
+  /** Shift picks everything between this post and the last one picked. */
+  function pick(post: ContentPost, range: boolean) {
+    const ids = (posts ?? []).map((item) => item.id)
+    const from = lastPicked.current === null ? -1 : ids.indexOf(lastPicked.current)
+    const to = ids.indexOf(post.id)
+    const span = range && from !== -1 ? ids.slice(Math.min(from, to), Math.max(from, to) + 1) : [post.id]
+    const on = !selected.has(post.id)
+
+    setSelected((now) => {
+      const next = new Set(now)
+      span.forEach((id) => (on ? next.add(id) : next.delete(id)))
+
+      return next
+    })
+    lastPicked.current = post.id
+  }
+
+  async function changeChosen(status: string) {
+    setChanging(true)
+
+    try {
+      const { changed, message, undo } = await changeStatusOfPosts(chosen.map((post) => post.id), status)
+      toast.success(changed === 0 ? 'Those posts already had that status.' : message, {
+        duration: 10_000,
+        action:
+          undo.length > 0
+            ? {
+                label: 'Undo',
+                onClick: () =>
+                  undoStatusChange(undo)
+                    .then((result) => {
+                      toast.success(result.message)
+                      reload.current()
+                    })
+                    .catch((err: Error) => toast.error(err.message || 'Could not undo that.')),
+              }
+            : undefined,
+      })
+      setSelected(new Set())
+      load()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Status change failed.')
+    } finally {
+      setChanging(false)
+    }
+  }
 
   async function changeStatus(postId: number, status: string) {
     try {
@@ -119,14 +188,13 @@ export function LibraryPage() {
   }
 
   async function confirmDelete() {
-    if (!pendingDelete) return
-
     setDeleting(true)
 
     try {
-      await deletePost(pendingDelete.id)
-      toast.success('Post deleted.')
-      setPendingDelete(null)
+      const { message } = await deletePosts(pendingDelete.map((post) => post.id))
+      toast.success(message)
+      setPendingDelete([])
+      setSelected(new Set())
       load()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Delete failed.')
@@ -140,6 +208,14 @@ export function LibraryPage() {
       <PageHeader
         title="Library"
         description="Every post in one list, newest edit first."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/calendar">
+              <CalendarIcon />
+              Calendar
+            </Link>
+          </Button>
+        }
       />
 
       <Toolbar className="justify-between">
@@ -201,6 +277,15 @@ export function LibraryPage() {
         />
       ) : (
         <>
+          <BulkBar
+            total={posts.length}
+            chosen={chosen.length}
+            busy={changing || deleting}
+            onAll={(on) => setSelected(new Set(on ? posts.slice(0, BULK_LIMIT).map((post) => post.id) : []))}
+            onStatus={(status) => void changeChosen(status)}
+            onDelete={() => setPendingDelete(chosen)}
+          />
+
           <Card className="gap-0 divide-y divide-border overflow-hidden p-0">
             {posts.map((post) => (
               <PostRow
@@ -208,7 +293,9 @@ export function LibraryPage() {
                 post={post}
                 showTrend
                 onStatusChange={(p, status) => void changeStatus(p.id, status)}
-                onDelete={setPendingDelete}
+                onDelete={(p) => setPendingDelete([p])}
+                selected={selected.has(post.id)}
+                onSelect={pick}
               />
             ))}
           </Card>
@@ -225,17 +312,21 @@ export function LibraryPage() {
       )}
 
       <ConfirmDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-        title="Delete this post?"
+        open={pendingDelete.length > 0}
+        onOpenChange={(open) => !open && setPendingDelete([])}
+        title={pendingDelete.length > 1 ? `Delete ${pendingDelete.length} posts?` : 'Delete this post?'}
         description={
           <>
-            <strong>{(pendingDelete?.hook ?? pendingDelete?.title ?? 'This post').slice(0, 80)}</strong>{' '}
-            will be permanently removed, including its version history and attached images. This
-            cannot be undone.
+            <strong>
+              {pendingDelete.length > 1
+                ? 'All of them'
+                : (pendingDelete[0]?.hook ?? pendingDelete[0]?.title ?? 'This post').slice(0, 80)}
+            </strong>{' '}
+            will be permanently removed, including version history and attached images. This cannot be
+            undone.
           </>
         }
-        confirmLabel="Delete post"
+        confirmLabel={pendingDelete.length > 1 ? 'Delete posts' : 'Delete post'}
         onConfirm={() => void confirmDelete()}
         loading={deleting}
       />

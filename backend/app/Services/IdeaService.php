@@ -34,7 +34,7 @@ class IdeaService
                 'origin' => Trend::ORIGIN_MANUAL,
                 'source_url' => $article['url'] ?? null,
                 'item_count' => 1,
-                'metrics' => [],
+                'metrics' => ['idea' => $text],
                 'first_seen_at' => now(),
                 'last_seen_at' => now(),
             ]);

@@ -34,7 +34,10 @@ class TechnologyController extends Controller
 
         $technology->fill([
             'name' => $name,
-            'aliases' => array_values(array_unique(array_map('trim', $validated['aliases'] ?? []))),
+            // Adding one back keeps the other names it had.
+            'aliases' => isset($validated['aliases'])
+                ? array_values(array_unique(array_map('trim', $validated['aliases'])))
+                : ($technology->aliases ?? []),
             'is_active' => true,
         ])->save();
 

@@ -94,6 +94,13 @@ export function runDetection(): Promise<{ message: string }> {
 export interface Taxonomy {
   categories: Array<{ id: number; name: string; slug: string }>
   technologies: Array<{ id: number; name: string; slug: string; category_id: number | null }>
+  focus: Focus
+}
+
+/** Topics that rank higher. */
+export interface Focus {
+  technology_slugs: string[]
+  category_slugs: string[]
 }
 
 export function fetchTaxonomy(): Promise<Taxonomy> {
@@ -111,7 +118,7 @@ export interface GenerateSpec {
 export interface ContentPost {
   id: number
   trend_id: number
-  trend?: { id: number; title: string } | null
+  trend?: { id: number; title: string; origin?: Trend['origin']; source_url?: string | null } | null
   title: string | null
   hook: string | null
   body: string
@@ -131,12 +138,15 @@ export interface ContentPost {
   published_at?: string | null
   published_channel?: string | null
   updated_at?: string | null
+  /** The day it should go out, as YYYY-MM-DD. */
+  planned_for?: string | null
 }
 
 export interface PostGroup {
   trend: {
     id: number
     title: string
+    origin?: Trend['origin']
     category: { id: number; name: string; slug: string } | null
     trend_score: number
     focus_score: number
@@ -182,19 +192,49 @@ export function deleteTrendPosts(trendId: number): Promise<{ message: string; de
 
 export function generatePost(trendId: number, spec: GenerateSpec): Promise<{ message: string }> {
   return api<{ message: string }>(`/trends/${trendId}/generate`, { method: 'POST', body: spec }).then((res) => {
-    // Track so Studio keeps polling until the post actually lands
-    // (real AI runs take 1.5–3+ minutes).
-    try {
-      const rest = getPendingGenerations().filter((e) => e.trendId !== trendId)
-      localStorage.setItem(
-        'td_pending_generations',
-        JSON.stringify([...rest, { trendId, queuedAt: Date.now() }]),
-      )
-    } catch {
-      // tracker is best-effort UX sugar — never block the queue call
-    }
+    trackGeneration(trendId)
+
     return res
   })
+}
+
+/** Studio keeps checking until the post lands. Real AI runs take a few minutes. */
+export function trackGeneration(trendId: number): void {
+  try {
+    const rest = getPendingGenerations().filter((e) => e.trendId !== trendId)
+    localStorage.setItem(
+      'td_pending_generations',
+      JSON.stringify([...rest, { trendId, queuedAt: Date.now() }]),
+    )
+  } catch {
+    // Storage full or blocked: Refresh in Studio still works.
+  }
+}
+
+// ── Several posts at once ─────────────────────────────────────────
+
+export interface UndoPost {
+  id: number
+  status: string
+  published_at: string | null
+}
+
+interface BulkResult {
+  changed: number
+  message: string
+  undo: UndoPost[]
+}
+
+export function changeStatusOfPosts(ids: number[], status: string): Promise<BulkResult> {
+  return api('/posts/bulk', { method: 'POST', body: { ids, action: 'status', status } })
+}
+
+export function deletePosts(ids: number[]): Promise<BulkResult> {
+  return api('/posts/bulk', { method: 'POST', body: { ids, action: 'delete' } })
+}
+
+export function undoStatusChange(posts: UndoPost[]): Promise<{ message: string }> {
+  return api('/posts/bulk/undo', { method: 'POST', body: { posts } })
 }
 
 export interface PendingGeneration {

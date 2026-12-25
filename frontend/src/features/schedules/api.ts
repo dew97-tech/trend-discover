@@ -18,6 +18,7 @@ export interface PostSchedule {
   timezone: string
   posts_per_run: number
   refresh_first: boolean
+  plan_posts: boolean
   category: { id: number; name: string } | null
   technology: { id: number; name: string } | null
   format: string | null
@@ -39,6 +40,7 @@ export interface ScheduleInput {
   timezone: string
   posts_per_run: number
   refresh_first: boolean
+  plan_posts: boolean
   category_id: number | null
   technology_id: number | null
   format: string | null
