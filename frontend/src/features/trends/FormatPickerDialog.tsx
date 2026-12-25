@@ -19,31 +19,8 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { HelpTip } from '@/components/shared/HelpTip'
-import { CONTENT_FORMATS, contentFormatDescription, contentFormatLabel } from '@/lib/content-formats'
+import { CONTENT_FORMATS, TONES, contentFormatDescription, contentFormatLabel } from '@/lib/content-formats'
 import { generatePost, type GenerateSpec } from './api'
-
-const TONES: Array<{ value: string; label: string; description: string }> = [
-  {
-    value: 'technical',
-    label: 'Technical',
-    description: 'Precise, code-forward, no fluff. The default for engineer audiences.',
-  },
-  {
-    value: 'conversational',
-    label: 'Conversational',
-    description: 'Relaxed first-person voice, as if explaining to a colleague over coffee.',
-  },
-  {
-    value: 'storytelling',
-    label: 'Storytelling',
-    description: 'Narrative arc — situation, problem, resolution. Good for lessons learned.',
-  },
-  {
-    value: 'contrarian',
-    label: 'Contrarian',
-    description: 'Challenges a common assumption, then defends the position honestly.',
-  },
-]
 
 interface Props {
   trendId: number

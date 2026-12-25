@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\PostSchedule;
 use App\Repositories\Contracts\ContentPostRepositoryInterface;
 use App\Repositories\Contracts\JobRunRepositoryInterface;
 use App\Repositories\Contracts\SourceItemRepositoryInterface;
@@ -75,6 +76,13 @@ class DashboardController extends Controller
             },
         );
 
-        return response()->json($payload);
+        return response()->json([
+            ...$payload,
+            'next_schedule' => PostSchedule::query()
+                ->where('is_enabled', true)
+                ->whereNotNull('next_run_at')
+                ->orderBy('next_run_at')
+                ->first(['id', 'name', 'next_run_at']),
+        ]);
     }
 }

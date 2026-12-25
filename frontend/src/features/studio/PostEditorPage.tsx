@@ -12,11 +12,9 @@ import {
   PlusIcon,
   SparkleIcon,
   TrashIcon,
-  XIcon,
 } from '@/lib/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -25,6 +23,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Field } from '@/components/shared/Field'
 import { HelpTip } from '@/components/shared/HelpTip'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { TagInput } from '@/components/shared/TagInput'
 import { contentFormatLabel } from '@/lib/content-formats'
 import { clearDraft, readDraft, writeDraft } from '@/lib/drafts'
 import { LINKEDIN_FOLD } from '@/lib/post-format'
@@ -75,7 +74,6 @@ function PostEditor({ id }: { id: string | undefined }) {
   const [hook, setHook] = useState('')
   const [body, setBody] = useState('')
   const [hashtags, setHashtags] = useState<string[]>([])
-  const [tagInput, setTagInput] = useState('')
   const [includeHashtags, setIncludeHashtags] = useState(true)
   const [suggestingTags, setSuggestingTags] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -299,27 +297,6 @@ function PostEditor({ id }: { id: string | undefined }) {
       toast.error(err instanceof Error ? err.message : 'Delete failed.')
       setDeleting(false)
     }
-  }
-
-  function addTag(raw: string) {
-    const tag = raw.replace(/^#+/, '').replace(/[^A-Za-z0-9]/g, '')
-    if (tag === '') return
-
-    setHashtags((prev) => {
-      if (prev.some((t) => t.toLowerCase() === tag.toLowerCase())) return prev
-      if (prev.length >= 8) {
-        toast.error('Maximum 8 hashtags.')
-        return prev
-      }
-      return [...prev, tag]
-    })
-    setTagInput('')
-    setDirty(true)
-  }
-
-  function removeTag(tag: string) {
-    setHashtags((prev) => prev.filter((t) => t !== tag))
-    setDirty(true)
   }
 
   function handleSuggestHashtags() {
@@ -581,56 +558,17 @@ function PostEditor({ id }: { id: string | undefined }) {
 
           <Field
             label="Hashtags"
-            help="3–5 focused tags outperform generic ones. Click a tag to remove it."
+            help="Three to five focused tags work better than many generic ones."
             hint={`${hashtags.length} of 8. Copied posts include them at the end.`}
           >
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-1.5">
-                {hashtags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-sm border border-border bg-surface-muted py-0.5 pr-1 pl-2 text-sm"
-                  >
-                    #{tag}
-                    <button
-                      type="button"
-                      aria-label={`Remove #${tag}`}
-                      className="rounded-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      onClick={() => removeTag(tag)}
-                    >
-                      <XIcon className="size-3" />
-                    </button>
-                  </span>
-                ))}
-                {hashtags.length === 0 ? (
-                  <span className="text-xs text-muted-foreground">
-                    No hashtags yet.
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addTag(tagInput)
-                    }
-                  }}
-                  placeholder="Add a tag and press Enter"
-                  aria-label="Add a hashtag"
-                  spellCheck={false}
-                  className="h-8 min-w-40 flex-1"
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => addTag(tagInput)}
-                  disabled={tagInput.trim() === ''}
-                >
-                  Add
-                </Button>
+            <TagInput
+              tags={hashtags}
+              onChange={(tags) => {
+                setHashtags(tags)
+                setDirty(true)
+              }}
+              emptyText="No hashtags yet."
+              action={
                 <Button
                   variant="outline"
                   size="sm"
@@ -638,14 +576,14 @@ function PostEditor({ id }: { id: string | undefined }) {
                   disabled={suggestingTags}
                 >
                   {suggestingTags ? (
-                    <CircleNotchIcon className="size-3.5 animate-spin" />
+                    <CircleNotchIcon className="size-4 animate-spin" />
                   ) : (
-                    <SparkleIcon className="size-3.5" />
+                    <SparkleIcon className="size-4" />
                   )}
                   Suggest with AI
                 </Button>
-              </div>
-            </div>
+              }
+            />
           </Field>
         </TabsContent>
 

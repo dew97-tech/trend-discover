@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\JobRunController;
 use App\Http\Controllers\Api\PostController;
 use App\Http\Controllers\Api\PostRevisionController;
+use App\Http\Controllers\Api\PostScheduleController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\SourceController;
 use App\Http\Controllers\Api\TrendController;
@@ -62,6 +63,17 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
     Route::post('/trends/{id}/generate', [TrendController::class, 'generate'])->middleware('throttle:ai');
     Route::delete('/trends/{id}', [TrendController::class, 'destroy']);
     Route::post('/trends/{id}/restore', [TrendController::class, 'restore']);
+
+    // Automatic posts
+    Route::get('/schedules', [PostScheduleController::class, 'index']);
+    Route::post('/schedules', [PostScheduleController::class, 'store']);
+    Route::get('/schedules/topics', [PostScheduleController::class, 'topics']);
+    Route::get('/schedules/{schedule}', [PostScheduleController::class, 'show']);
+    Route::patch('/schedules/{schedule}', [PostScheduleController::class, 'update']);
+    Route::delete('/schedules/{schedule}', [PostScheduleController::class, 'destroy']);
+    Route::post('/schedules/{schedule}/run', [PostScheduleController::class, 'run'])->middleware('throttle:ai');
+    Route::post('/schedules/{schedule}/images', [PostScheduleController::class, 'uploadImage']);
+    Route::delete('/schedules/{schedule}/images/{image}', [PostScheduleController::class, 'destroyImage']);
 
     Route::get('/posts', [PostController::class, 'index']);
     Route::get('/posts/grouped', [PostController::class, 'grouped']);

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ContentFormat;
 use App\Models\ContentPost;
+use App\Models\PostSchedule;
 use App\Models\Trend;
 use App\Repositories\Contracts\TrendRepositoryInterface;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,8 @@ use Illuminate\Support\Collection;
 final class NightlyPostSelector
 {
     private const RECENCY_DAYS = 7;
+
+    public const DEFAULT_ANGLE = 'Practical takeaway for working engineers — concrete steps, trade-offs and a reusable pattern.';
 
     /**
      * Rotation pool for the nightly pick — tips, optimization, architecture.
@@ -73,6 +76,25 @@ final class NightlyPostSelector
         $practical = $candidates->filter(fn (Trend $t) => $this->looksPractical($t))->values();
 
         return $practical->isNotEmpty() ? $practical : $candidates;
+    }
+
+    /**
+     * Topics for a scheduled run: practical ones first, limited to the
+     * schedule's category and technology, and never one already written about.
+     *
+     * @return Collection<int, Trend>
+     */
+    public function topicsFor(PostSchedule $schedule, int $limit): Collection
+    {
+        $candidates = $this->trends->dailyCandidates(max(12, $limit), filters: [
+            'category_id' => $schedule->category_id,
+            'technology_id' => $schedule->technology_id,
+            'without_posts' => true,
+        ]);
+
+        [$practical, $other] = $candidates->partition(fn (Trend $t) => $this->looksPractical($t));
+
+        return $practical->concat($other)->take($limit)->values();
     }
 
     public function looksPractical(Trend $trend): bool

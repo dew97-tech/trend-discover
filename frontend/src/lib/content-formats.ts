@@ -106,3 +106,27 @@ export function contentFormatLabel(value: string): string {
 export function contentFormatDescription(value: string): string {
   return FORMAT_BY_VALUE.get(value)?.description ?? 'A focused technical take.'
 }
+
+/** Values must match the tone rule on the backend. */
+export const TONES: Array<{ value: string; label: string; description: string }> = [
+  {
+    value: 'technical',
+    label: 'Technical',
+    description: 'Precise, code-forward, no fluff. The default for engineer audiences.',
+  },
+  {
+    value: 'conversational',
+    label: 'Conversational',
+    description: 'Relaxed first-person voice, as if explaining to a colleague over coffee.',
+  },
+  {
+    value: 'storytelling',
+    label: 'Storytelling',
+    description: 'Narrative arc — situation, problem, resolution. Good for lessons learned.',
+  },
+  {
+    value: 'contrarian',
+    label: 'Contrarian',
+    description: 'Challenges a common assumption, then defends the position honestly.',
+  },
+]

@@ -37,7 +37,8 @@ Most trend feeds rank by popularity, so you mostly see what is already everywher
 
 **Operate**
 
-- **Pipeline** - one daily run: collect, cluster, score, clean up and write the nightly post.
+- **Schedules** - write posts automatically on the days and at the time you choose, with your topic, style, hashtags and images.
+- **Pipeline** - one daily run: collect, cluster, score and clean up.
 - **On demand** - run any stage manually from the CLI or the Automation screen.
 - **Monitor** - every run with duration, failures and per-run logs.
 - **Models** - auto-discovers the fastest working AI models and falls back on failure.
@@ -51,12 +52,12 @@ Most trend feeds rank by popularity, so you mostly see what is already everywher
 | Trends | Scored trends, filters and review status |
 | Studio | Posts grouped by trend, variants per style |
 | Library | Search and manage posts by status |
-| Automation | Runs, durations, failures and logs |
+| Automation | Post schedules, runs, failures and logs |
 | Settings | Weights, models, limits and sources |
 
 ## How it works
 
-Pipeline: `collect -> cluster -> score -> cleanup -> nightly post`. It runs daily and every stage can be triggered on demand.
+Pipeline: `collect -> cluster -> score -> cleanup`, once a day or on demand. Post schedules run on top of it. They save posts in Studio and never send anything to LinkedIn.
 
 - Backend: Laravel 13 API, MySQL 8, database queue and scheduler. No Redis required.
 - Frontend: React 19 + Vite + Tailwind v4 single-page app. The design system is documented in frontend/DESIGN.md.
@@ -133,7 +134,7 @@ Before exposing the app beyond your machine: set `APP_DEBUG=false`, serve over H
 - docs/ARCHITECTURE.md - pipeline, data model and design decisions
 - docs/API.md - endpoint reference
 - docs/RUNBOOK.md - daily operation and troubleshooting
-- docs/COOKBOOK.md - the nightly post workflow
+- docs/COOKBOOK.md - the automatic post workflow
 - docs/PLAN.md - roadmap, progress and decision log
 - frontend/DESIGN.md - the Open Ground UI system
 

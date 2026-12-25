@@ -58,7 +58,9 @@ class PipelineRunCommand extends Command
         Bus::batch($jobs)
             ->name('daily-pipeline')
             ->allowFailures()
-            ->then(function (Batch $batch): void {
+            // finally(), not then(): then() never fires once a source has failed,
+            // so one unreachable site used to cancel detection for the night.
+            ->finally(function (Batch $batch): void {
                 DetectTrendsJob::dispatch();
 
                 Log::channel('pipeline')->info('[pipeline:run] sources finished — detection queued', [

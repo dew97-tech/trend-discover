@@ -315,14 +315,14 @@ processes that need to run.
 ```
 pipeline:run  daily 01:00
   ├─ Bus::batch(CollectSourceItemsJob × every enabled source)  — parallel, allowFailures
-  ├─ then: DetectTrendsJob                                     — after ALL sources finish
+  ├─ finally: DetectTrendsJob                                  — after ALL sources finish or fail
   │     ├─ TrendClusterer: cluster + classify new items
   │     ├─ CalculateTrendScoreJob per touched trend            — parallel
   │     └─ CleanupOldTrendsJob                                 — final step
   └─ done
 
 trends:score         daily 02:00   full re-score of active trends
-posts:nightly        daily 02:30   generate + export the LinkedIn post
+posts:run-schedules  every minute  start post schedules that are due
 ai:refresh-models    daily 03:20   rediscover working AI fallbacks
 jobs:reconcile-stale */15          mark killed worker runs as failed
 ```
@@ -401,10 +401,20 @@ list with latency, a "broken active model" warning, and a one-click switch.
 `scripts/verify-ai-fallback.php` covers both outage scenarios (allowlist
 fallback and auto-model rescue).
 
-## 9. Nightly Post (`posts:nightly`)
+## 9. Automatic Posts
 
-The local-first publishing loop — a scheduled command (02:30) plus an on-demand
-artisan command. Selection lives in `TrendRepository::dailyCandidates()`:
+```
+posts:run-schedules (every minute) → ScheduleRunner::runDue()
+  ├─ claims each due schedule with a conditional update, so two schedulers cannot both run it
+  ├─ refresh_first: Bus::batch(CollectSourceItemsJob × stale sources), one try each
+  └─ WriteScheduledPostsJob — clusters and scores inline after a refresh, then picks topics
+        └─ GeneratePostJob per topic → ScheduledPostFinisher adds tags and the next image
+```
+
+`PostSchedule::nextRunAfter()` works in the schedule's own time zone, so 08:00 stays 08:00
+when the clocks change. Images are copied to the post, because deleting a post deletes its
+files. `posts:nightly` remains as a one-off command and shares the selection below, except
+that schedules skip any trend that already has a post. Selection lives in `TrendRepository::dailyCandidates()`:
 
 ```
 rank = focus_score×0.35 + usefulness_score×0.45 + trend_score×0.20
@@ -417,12 +427,12 @@ Format selection is topic-aware first (SQL/MySQL/Postgres → `sql_hack`; Larave
 day-of-year rotation across generic tips/optimization/architecture/performance formats
 so consecutive nights differ.
 
-Generation runs synchronously through `PostGenerationService` (research → prompt →
+For `posts:nightly`, generation runs synchronously through `PostGenerationService` (research → prompt →
 provider) and `QualityGateService` (rules + LLM rubric), so no queue worker is required.
 Exports:
 
 ```
-storage/app/private/daily-posts/{date}-{slug}.md    # metadata + post + trend context
+storage/app/private/daily-posts/{date}-{slug}-{id}.md    # metadata + post + trend context
 storage/app/private/daily-posts/{date}-{slug}.txt   # body + hashtags, clipboard-ready
 ```
 

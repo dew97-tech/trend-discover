@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ScheduleList } from '../schedules/ScheduleList'
 import { runDetection } from '../trends/api'
 
 interface JobRun {
@@ -43,6 +44,11 @@ const JOB_LABELS: Record<string, string> = {
   SuggestSnippetJob: 'Suggest snippet',
   GenerateImagePromptJob: 'Generate image prompt',
   GenerateHashtagsJob: 'Generate hashtags',
+  WriteScheduledPostsJob: 'Start scheduled posts',
+  CleanupOldTrendsJob: 'Clean up old trends',
+  RevisePostJob: 'Revise post',
+  ScorePostQualityJob: 'Check quality',
+  RefreshAiModelsJob: 'Refresh AI models',
 }
 
 const JOB_STATUS: Record<string, { label: string; className: string }> = {
@@ -129,7 +135,7 @@ export function JobsPage() {
     <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Automation"
-        description="Background runs that fetch, group, score and write. Open one to read its log."
+        description="Posts written for you on a schedule, and the background runs behind them."
         actions={
           <>
             <label className="flex items-center gap-2 text-sm">
@@ -142,6 +148,7 @@ export function JobsPage() {
             </Button>
             <Button
               size="sm"
+              variant="outline"
               onClick={handleRunDetection}
               disabled={detecting}
               title="Groups new mentions into trends and scores them"
@@ -156,6 +163,10 @@ export function JobsPage() {
           </>
         }
       />
+
+      <ScheduleList onRun={() => setTimeout(load, 1500)} />
+
+      <h2 className="pt-3 text-base font-semibold tracking-tight">Background runs</h2>
 
       <Toolbar>
         <FilterGroup
@@ -292,6 +303,8 @@ function formatDuration(ms: number | null): string {
 
 function MetaSummary({ meta }: { meta: Record<string, unknown> }) {
   const interesting = [
+    meta.schedule ? String(meta.schedule) : null,
+    meta.posts_queued !== undefined ? `posts queued ${meta.posts_queued}` : null,
     meta.fetched !== undefined ? `fetched ${meta.fetched}` : null,
     meta.inserted !== undefined ? `inserted ${meta.inserted}` : null,
     meta.duplicates_skipped !== undefined ? `duplicates ${meta.duplicates_skipped}` : null,

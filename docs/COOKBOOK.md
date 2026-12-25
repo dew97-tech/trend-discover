@@ -60,14 +60,20 @@ Check these in `backend/.env` once:
 |---|---|---|
 | 01:00 | `pipeline:run` | fetch all sources → find trends → score → cleanup stale trends |
 | 02:00 | `trends:score` | re-scores all active trends (decay stays honest) |
-| 02:30 | `posts:nightly` | picks the most useful trend, generates + exports the post |
+| your choice | `posts:run-schedules` | writes the posts you scheduled in Automation (02:30 daily until you change it) |
 | 03:20 | `ai:refresh-models` | re-discovers fast/working AI fallbacks |
 | every 15 min | `jobs:reconcile-stale` | marks dead worker runs as failed |
 
 Keep two processes alive: `php artisan schedule:work` (or Windows Task Scheduler) and
 `php artisan queue:work` — that is the whole workflow. `scripts/start-stack.ps1` opens
-both (plus the frontend) for you. `posts:nightly` itself is synchronous — it works even
-with no worker running.
+both (plus the frontend) for you.
+
+### Set up your own schedule
+
+Automation → **New schedule**. Choose the days, time and number of posts, then optionally a
+category or technology, a style, a voice, hashtags to always include and images. The panel on
+the right shows the topics it would pick today. Add images after the first save; posts take
+them in turn. Posts land in Studio for you to review. Nothing is sent to LinkedIn.
 
 Trends with no activity for 2+ days are removed automatically at the end of the pipeline
 (soft delete: posts stay, any trend can be restored). Mark a trend **Ready** when it is
@@ -91,8 +97,8 @@ php artisan posts:nightly --force            # extra post even though one exists
 Outputs (always the same shape):
 
 ```
-storage/app/private/daily-posts/2026-09-13-<slug>.md    # context, trend, scores, post
-storage/app/private/daily-posts/2026-09-13-<slug>.txt   # body + hashtags → clipboard
+storage/app/private/daily-posts/2026-09-13-<slug>-<id>.md    # context, trend, scores, post
+storage/app/private/daily-posts/2026-09-13-<slug>-<id>.txt   # body + hashtags → clipboard
 ```
 
 The command prints the full post to stdout too, then reports the quality verdict

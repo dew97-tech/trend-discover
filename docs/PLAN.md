@@ -2,7 +2,7 @@
 
 > Software Engineering Trend Intelligence & LinkedIn Content Manager
 > Local-first · Laravel 13 API + React 19 SPA · MySQL 8
-> **Last updated: U2 (Open Ground redesign) + S1 (security hardening)** — see
+> **Last updated: P15 (post schedules)** — see
 > `ARCHITECTURE.md` for logic details, `API.md` for endpoint reference,
 > `RUNBOOK.md` for daily operation, `COOKBOOK.md` for the nightly
 > post-generation workflow, and `frontend/DESIGN.md` for the UI system.
@@ -68,6 +68,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | D28 | Hashed unique keys + honest dispatch (fixes silent "Generate post") | `GeneratePostJob::uniqueId()` embedded the raw `style|voice|angle` user text; long angles pushed the lock key past `cache_locks.key` varchar(255), and Laravel's `DatabaseLock` swallowed the failed insert, dropping the dispatch behind a 202. Unique IDs are now hashed (`generate-{trend}-{md5(spec)}`), and `UniqueJobDispatcher` returns the real outcome so generate/regenerate answer **409** when an identical job is already queued |
 | D29 | Security hardening | Every account shares all data, so open registration gave strangers full access: it now closes after the first account. The bearer token moved from `localStorage` to an HttpOnly cookie with CSRF checks. Sign-in is limited per normalised email and per IP and takes equal time for unknown emails. All AI jobs honour the daily budget. Regression tests: `SecurityHardeningTest` |
 | D30 | "Open Ground" redesign (D25 superseded) | The UI now answers the product's question directly: a map of score against crowding. Pine and marigold, one typeface, side rail, docked inspectors, live preview beside the editor |
+| D31 | Post schedules replace the fixed 02:30 job | Days, time, zone, topic, style, tags and images are user settings. Posts are written for review and never sent to LinkedIn. Also fixed: one failed source used to cancel trend detection for the night, and `retry_after` was shorter than the job timeouts |
 
 ## 4. Progress Status
 
@@ -89,6 +90,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | U1 | "Signal Desk" UI redesign — tokens, shell, pages, a11y (`frontend/DESIGN.md`, D25) | ✅ complete |
 | S1 | Security hardening and dependency updates (D29) | ✅ complete |
 | U2 | "Open Ground" UI redesign (`frontend/DESIGN.md`, D30) | ✅ complete |
+| P15 | Post schedules: configurable automatic posts with tags and images (D31) | ✅ complete |
 | P13 | Publishing channel abstraction + settings toggles (optional) | ⬜ next |
 | P14 | Pest/Vitest tests, query profiling pass, hardening | ⬜ |
 

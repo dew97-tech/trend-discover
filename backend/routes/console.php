@@ -19,9 +19,9 @@ Schedule::command('pipeline:run')->dailyAt('01:00')->withoutOverlapping();
 // already scored by the pipeline).
 Schedule::command('trends:score')->dailyAt('02:00');
 
-// Nightly LinkedIn post: usefulness-first trend pick, exported to
-// storage/app/private/daily-posts/{date}-*.{md,txt}.
-Schedule::command('posts:nightly')->dailyAt('02:30')->withoutOverlapping();
+// Automatic posts. Their days and times are set in Automation, so this only
+// checks which ones are due.
+Schedule::command('posts:run-schedules')->everyMinute()->withoutOverlapping(10);
 
 // Gateway rotates its model roster; refresh cheap/fast fallbacks daily.
 Schedule::command('ai:refresh-models')->dailyAt('03:20');

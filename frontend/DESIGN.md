@@ -98,6 +98,7 @@ stroke, size and `aria-hidden`. Icon-only buttons need an `aria-label`.
 
 ## Accessibility
 
+- One main-coloured button per area. Everything beside it is `outline` or `ghost`.
 - Tabs switch panels and must own one (`TabsContent`). For list filters and settings use
   `FilterGroup`.
 - One `h1` per page and a skip link to `#main-content`.
