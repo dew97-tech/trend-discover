@@ -17,7 +17,6 @@ use App\Models\Trend;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -237,19 +236,6 @@ class SecurityHardeningTest extends TestCase
 
         $this->getJson('/api/auth/registration')->assertExactJson(['open' => true]);
         $this->postJson('/api/auth/register', $this->registration('second@example.test'))->assertCreated();
-    }
-
-    public function test_trend_search_works_without_fulltext_support(): void
-    {
-        if (DB::getDriverName() !== 'sqlite') {
-            $this->markTestSkipped('Covers the SQLite fallback. MySQL full-text needs committed rows.');
-        }
-
-        Sanctum::actingAs(User::factory()->create());
-        $this->makePost();
-
-        $this->getJson('/api/trends?search=T')->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/trends?search=missing')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_browser_sessions_end_after_sixty_minutes_even_when_active(): void

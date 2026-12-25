@@ -7,6 +7,7 @@ use App\Models\ContentPost;
 use App\Models\PostRevision;
 use App\Services\AI\Concerns\LogsAiGenerations;
 use App\Support\LinkedInText;
+use App\Support\WritingProfile;
 use RuntimeException;
 
 /**
@@ -74,7 +75,7 @@ class RevisionService
 
         try {
             $response = $this->manager->provider()->complete(
-                $this->prompts->get('revise.system'),
+                $this->prompts->render('revise.system').WritingProfile::prompt(),
                 $prompt,
             );
         } catch (\Throwable $e) {

@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Enums\TrendWorkflowStatus;
 use App\Models\Trend;
 use App\Repositories\Contracts\TrendRepositoryInterface;
+use App\Support\WordSearch;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -62,10 +63,7 @@ class TrendRepository implements TrendRepositoryInterface
             )
             ->when(
                 $filters['search'] ?? null,
-                // SQLite has no FULLTEXT support; MySQL uses the index.
-                fn ($q, $search) => $q->getConnection()->getDriverName() === 'sqlite'
-                    ? $q->whereAny(['title', 'summary'], 'like', '%'.$search.'%')
-                    : $q->whereFullText(['title', 'summary'], $search),
+                fn ($q, $search) => WordSearch::apply($q, ['trends.title', 'trends.summary'], $search),
             )
             ->orderByDesc('trend_score')
             ->orderByDesc('id')

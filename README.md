@@ -31,6 +31,8 @@ Most trend feeds rank by popularity, so you mostly see what is already everywher
 - **Draft** - 17 formats and 4 voices, plus a custom angle per post.
 - **Ground** - each draft is researched from the trend's own sources.
 - **Quality gate** - a six-dimension score with issues listed before you publish.
+- **Style** - paste posts you wrote so drafts sound like you.
+- **Versions** - look back at every save and restore any of them.
 - **Revise** - describe a correction; get a targeted hook or body revision to apply or discard.
 - **Preview** - LinkedIn-style reading view with the see-more fold and a raw text toggle.
 - **Visuals** - syntax-highlighted code cards exported at 2x, plus AI image prompt drafting.
@@ -103,7 +105,14 @@ Open http://localhost:5173. The dev server proxies `/api` to `:8000`, and login 
 
 The first account you register owns the workspace, then registration closes. To let more people sign up, set `AUTH_ALLOW_REGISTRATION=true` in `backend/.env`.
 
-To run the scheduler, queue worker and dev server together:
+To start the API, scheduler, queue worker and frontend together in one terminal, after the first setup:
+
+```bash
+cd backend
+php artisan dev
+```
+
+The app shows a warning when the scheduler or worker is not running. On Windows, this script opens the scheduler, worker and frontend in separate windows instead:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/start-stack.ps1
@@ -136,6 +145,7 @@ Before exposing the app beyond your machine: set `APP_DEBUG=false`, serve over H
 - docs/RUNBOOK.md - daily operation and troubleshooting
 - docs/COOKBOOK.md - the automatic post workflow
 - docs/PLAN.md - roadmap, progress and decision log
+- docs/IDEAS.md - what to build next, and why
 - frontend/DESIGN.md - the Open Ground UI system
 
 ## Contributing

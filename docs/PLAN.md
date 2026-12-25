@@ -91,6 +91,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | S1 | Security hardening and dependency updates (D29) | ✅ complete |
 | U2 | "Open Ground" UI redesign (`frontend/DESIGN.md`, D30) | ✅ complete |
 | P15 | Post schedules: configurable automatic posts with tags and images (D31) | ✅ complete |
+| Q1 | Quality of life: writing style, versions, status warning, undo, search, one-command start (`docs/IDEAS.md`) | ✅ complete |
 | P13 | Publishing channel abstraction + settings toggles (optional) | ⬜ next |
 | P14 | Pest/Vitest tests, query profiling pass, hardening | ⬜ |
 

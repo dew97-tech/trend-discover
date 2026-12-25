@@ -31,6 +31,7 @@ import {
 import { cn } from '@/lib/utils'
 import { BrandMark } from './BrandMark'
 import { CommandPalette } from './CommandPalette'
+import { SystemStatusBanner } from './SystemStatusBanner'
 
 interface NavItem {
   to: string
@@ -162,7 +163,7 @@ export function AppShell() {
           )}
         >
           <MagnifyingGlassIcon className="size-4" />
-          Go to
+          Search
           <kbd className="ml-auto text-xs">⌘K</kbd>
         </button>
 
@@ -200,7 +201,7 @@ export function AppShell() {
         </Link>
         <button
           type="button"
-          aria-label="Go to a page"
+          aria-label="Search"
           onClick={() => setPaletteOpen(true)}
           className={cn('ml-auto flex size-11 items-center justify-center rounded-md', RAIL_FOCUS)}
         >
@@ -220,6 +221,7 @@ export function AppShell() {
       </header>
 
       <main id="main-content" tabIndex={-1} className="min-w-0 pb-20 outline-none lg:pb-0">
+        <SystemStatusBanner />
         <Outlet />
       </main>
 

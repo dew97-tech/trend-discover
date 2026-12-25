@@ -82,6 +82,11 @@ export function deleteTrend(id: number): Promise<{ message: string }> {
   return api(`/trends/${id}`, { method: 'DELETE' })
 }
 
+/** Undoes deleteTrend. */
+export function restoreTrend(id: number): Promise<{ message: string }> {
+  return api(`/trends/${id}/restore`, { method: 'POST' })
+}
+
 export function runDetection(): Promise<{ message: string }> {
   return api('/pipeline/detect', { method: 'POST' })
 }
@@ -334,4 +339,28 @@ export function applyRevision(
 
 export function discardRevision(postId: number, revisionId: number): Promise<{ message: string }> {
   return api(`/posts/${postId}/revisions/${revisionId}/discard`, { method: 'POST' })
+}
+
+// ── Saved versions ────────────────────────────────────────────────
+
+export interface PostVersion {
+  id: number
+  version: number
+  title: string | null
+  hook: string | null
+  body: string
+  created_by: 'ai' | 'user'
+  restored_from: number | null
+  created_at: string | null
+}
+
+export function fetchVersions(postId: number): Promise<PostVersion[]> {
+  return api<{ data: PostVersion[] }>(`/posts/${postId}/versions`).then(({ data }) => data)
+}
+
+export function restoreVersion(
+  postId: number,
+  versionId: number,
+): Promise<{ message: string; data: ContentPost }> {
+  return api(`/posts/${postId}/versions/${versionId}/restore`, { method: 'POST' })
 }

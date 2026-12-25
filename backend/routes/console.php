@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Heartbeat;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -18,6 +19,9 @@ Schedule::command('pipeline:run')->dailyAt('01:00')->withoutOverlapping();
 // Nightly full re-score keeps decayed scores honest (touched trends were
 // already scored by the pipeline).
 Schedule::command('trends:score')->dailyAt('02:00');
+
+// Lets the app warn when the scheduler is not running.
+Schedule::call(fn () => Heartbeat::beat(Heartbeat::SCHEDULER))->everyMinute()->name('heartbeat');
 
 // Automatic posts. Their days and times are set in Automation, so this only
 // checks which ones are due.

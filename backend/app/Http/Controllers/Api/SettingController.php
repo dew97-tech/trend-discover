@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Source;
 use App\Models\SystemSetting;
+use App\Support\WritingProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -31,6 +32,7 @@ class SettingController extends Controller
             'limits' => SystemSetting::get('generation.limits', []),
             'model' => SystemSetting::get('ai.model', config('ai.providers.opencode_go.model')),
             'allowed_models' => config('ai.providers.opencode_go.allowed_models'),
+            'writing_profile' => WritingProfile::get(),
             'auto_discover' => $this->catalog->autoDiscoverEnabled(),
             'auto_models' => $this->catalog->autoModels(),
             'models_refreshed_at' => $this->catalog->refreshedAt(),
@@ -50,6 +52,10 @@ class SettingController extends Controller
             'limits.max_generations_per_trend' => ['sometimes', 'integer', 'between:1,10'],
             'limits.max_image_prompts_per_post' => ['sometimes', 'integer', 'between:0,5'],
             'limits.daily_ai_call_budget' => ['sometimes', 'integer', 'between:1,5000'],
+            'writing_profile' => ['sometimes', 'array:'.implode(',', WritingProfile::FIELDS)],
+            'writing_profile.about' => ['nullable', 'string', 'max:500'],
+            'writing_profile.samples' => ['nullable', 'string', 'max:9000'],
+            'writing_profile.avoid' => ['nullable', 'string', 'max:500'],
             'auto_discover' => ['sometimes', 'boolean'],
             'model' => ['sometimes', 'string', \Illuminate\Validation\Rule::in($allowedModels)],
         ]);
@@ -79,6 +85,10 @@ class SettingController extends Controller
                 array_merge($current, $validated['limits']),
                 group: 'cost_control',
             );
+        }
+
+        if (isset($validated['writing_profile'])) {
+            SystemSetting::put(WritingProfile::SETTING, $validated['writing_profile'], group: 'ai');
         }
 
         if (isset($validated['auto_discover'])) {

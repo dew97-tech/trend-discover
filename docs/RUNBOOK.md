@@ -10,7 +10,10 @@
 # one command: opens scheduler + worker (+ frontend) in separate terminals
 powershell -ExecutionPolicy Bypass -File scripts/start-stack.ps1
 
-# ...or manually (2 terminals):
+# ...or everything, API included, in this terminal:
+cd backend; php artisan dev
+
+# ...or one by one:
 cd "G:\Office Work Kandari\trend-discover-project\backend"
 php artisan serve                 # :8000 (API)
 php artisan schedule:work         # triggers pipeline:run daily at 01:00

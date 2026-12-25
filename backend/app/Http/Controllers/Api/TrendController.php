@@ -9,6 +9,7 @@ use App\Http\Resources\TrendResource;
 use App\Jobs\CalculateTrendScoreJob;
 use App\Jobs\GeneratePostJob;
 use App\Models\Category;
+use App\Models\SourceItem;
 use App\Models\Trend;
 use App\Models\Technology;
 use Illuminate\Support\Facades\Log;
@@ -88,7 +89,10 @@ class TrendController extends Controller
         abort_unless($trend !== null, 404);
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($trend): void {
-            // Detach first so items are eligible for fresh clustering.
+            // Detach first so items are eligible for fresh clustering. Remember
+            // them so that restoring the trend can put them back.
+            $items = $trend->sourceItems()->pluck('source_items.id')->all();
+            $trend->forceFill(['metrics' => [...($trend->metrics ?? []), 'detached_items' => $items]])->save();
             $trend->sourceItems()->detach();
             $trend->delete();
         });
@@ -113,7 +117,19 @@ class TrendController extends Controller
             return response()->json(['message' => 'Trend is not deleted.']);
         }
 
-        $trend->restore();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($trend): void {
+            $metrics = $trend->metrics ?? [];
+            // Leave out items that have joined another trend in the meantime.
+            $free = SourceItem::query()
+                ->whereKey($metrics['detached_items'] ?? [])
+                ->unclustered()
+                ->pluck('id');
+
+            $trend->restore();
+            $trend->sourceItems()->syncWithoutDetaching($free);
+            unset($metrics['detached_items']);
+            $trend->forceFill(['metrics' => $metrics])->save();
+        });
 
         Log::channel('pipeline')->info('[TrendController] trend restored', ['trend_id' => $id]);
 

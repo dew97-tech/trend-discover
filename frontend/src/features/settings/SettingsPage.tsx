@@ -24,6 +24,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { fetchSources, type SourceRow } from './api'
+import { WritingProfileCard, type WritingProfile } from './WritingProfileCard'
 
 interface Weights extends Record<string, number> {}
 
@@ -110,6 +111,7 @@ const LIMIT_FIELDS: Array<{ key: string; label: string; help: string }> = [
 ]
 
 const SECTIONS = [
+  ['voice', 'Writing style'],
   ['scoring', 'Trend scoring'],
   ['model', 'AI model'],
   ['backups', 'Backup models'],
@@ -118,6 +120,7 @@ const SECTIONS = [
 ] as const
 
 export function SettingsPage() {
+  const [profile, setProfile] = useState<WritingProfile | null>(null)
   const [weights, setWeights] = useState<Weights>({})
   const [limits, setLimits] = useState<Record<string, number>>({})
   const [model, setModel] = useState('')
@@ -130,11 +133,17 @@ export function SettingsPage() {
   const [savingLimits, setSavingLimits] = useState(false)
 
   useEffect(() => {
-    api<{ weights: Weights; limits: Record<string, number>; model: string }>('/settings')
+    api<{
+      weights: Weights
+      limits: Record<string, number>
+      model: string
+      writing_profile: WritingProfile
+    }>('/settings')
       .then((d) => {
         setWeights(d.weights)
         setLimits(d.limits)
         setModel(d.model)
+        setProfile(d.writing_profile)
       })
       .catch(() => toast.error('Failed to load settings.'))
 
@@ -289,6 +298,7 @@ export function SettingsPage() {
         </nav>
 
         <div className="space-y-6">
+      <WritingProfileCard saved={profile} />
 
       <Card id="scoring" className="scroll-mt-20 p-5 lg:scroll-mt-8">
         <CardHeader className="px-0">

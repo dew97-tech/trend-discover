@@ -7,6 +7,7 @@ use App\Models\ContentPost;
 use App\Models\ContentVersion;
 use App\Models\Trend;
 use App\Repositories\Contracts\ContentPostRepositoryInterface;
+use App\Support\WordSearch;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -31,12 +32,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
             ->when($filters['trend_id'] ?? null, fn ($q, $trendId) => $q->where('trend_id', $trendId))
             ->when(
                 $filters['search'] ?? null,
-                fn ($q, $search) => $q->where(function ($q) use ($search) {
-                    $term = '%'.$search.'%';
-                    $q->where('title', 'like', $term)
-                        ->orWhere('hook', 'like', $term)
-                        ->orWhere('body', 'like', $term);
-                }),
+                fn ($q, $search) => WordSearch::apply($q, ['content_posts.title', 'content_posts.hook', 'content_posts.body'], $search),
             )
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
@@ -58,12 +54,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
                 ->when($filters['format'] ?? null, fn ($q, $format) => $q->where('format', $format))
                 ->when(
                     $filters['search'] ?? null,
-                    fn ($q, $search) => $q->where(function ($q) use ($search) {
-                        $term = '%'.$search.'%';
-                        $q->where('title', 'like', $term)
-                            ->orWhere('hook', 'like', $term)
-                            ->orWhere('body', 'like', $term);
-                    }),
+                    fn ($q, $search) => WordSearch::apply($q, ['content_posts.title', 'content_posts.hook', 'content_posts.body'], $search),
                 );
         };
 

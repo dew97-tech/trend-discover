@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Support\Heartbeat;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\Looping;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -34,6 +38,17 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(Looping::class, fn () => Heartbeat::beat(Heartbeat::WORKER));
+
+        // `php artisan dev` starts everything the app needs in one terminal.
+        if ($this->app->runningInConsole()) {
+            DevCommands::withoutDefaultCommands();
+            DevCommands::artisan('serve', 'api');
+            DevCommands::artisan('schedule:work', 'scheduler');
+            DevCommands::artisan('queue:work --sleep=1', 'worker');
+            DevCommands::register('npm --prefix ../frontend run dev', 'app');
+        }
+
         RateLimiter::for('auth', function (Request $request) {
             // Normalised like the user lookup: MySQL matches emails without
             // regard to case, so raw input would give each casing its own bucket.

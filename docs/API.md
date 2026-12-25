@@ -82,7 +82,7 @@ Composable filters (all optional):
 
 | Param | Type | Notes |
 |---|---|---|
-| `search` | string | FULLTEXT(title, summary) |
+| `search` | string | Every word must appear in the title or summary, in any order and as part of a word |
 | `category_id` | int | |
 | `technology_id` | int | |
 | `status` | discovered\|researching\|researched\|archived | |
@@ -136,6 +136,14 @@ Categories + active technologies for building filter dropdowns.
 
 ---
 
+## System status
+
+### `GET /system/status` 🔒
+```json
+{ "scheduler": {"running": true, "last_seen_at": "…"},
+  "worker": {"running": false, "last_seen_at": null}, "waiting_jobs": 3 }
+```
+
 ## Post schedules
 
 ### `GET /schedules` 🔒 · `GET /schedules/{id}` 🔒
@@ -167,6 +175,9 @@ Deleting a schedule removes its images and keeps the posts it wrote.
 ### `DELETE /schedules/{id}/images/{image}` 🔒
 
 ## Settings & AI models
+
+`GET` and `PATCH /settings` include `writing_profile`: `{ about, samples, avoid }` (500, 9000 and 500
+characters). It is added to the prompts that write and revise posts.
 
 ### `GET /settings` 🔒
 Weights, limits, active model, `auto_discover`, `auto_models`, `models_refreshed_at`.
@@ -245,6 +256,11 @@ alphanumeric only, deduped, max 8 tags × 30 chars.
 `engineering_lesson`, `release_highlight`, `tool_discovery`,
 `performance_breakdown`, `architecture_insight`, `debugging_story`,
 `developer_debate`, `case_study`.
+
+## Versions
+
+### `GET /posts/{post}/versions` 🔒 — the last 50 saves with their text
+### `POST /posts/{post}/versions/{version}/restore` 🔒 — puts that text back as a new version
 
 ## Visual assets
 

@@ -43,6 +43,7 @@ import {
 import { FormatPickerDialog } from '../trends/FormatPickerDialog'
 import { RevisionPanel } from './RevisionPanel'
 import { PostBodyPreview } from './PostBodyPreview'
+import { VersionHistoryDialog } from './VersionHistoryDialog'
 import { VisualPanel } from './VisualPanel'
 
 const QUALITY_DIMENSIONS: Array<[string, string, string]> = [
@@ -84,6 +85,7 @@ function PostEditor({ id }: { id: string | undefined }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [revisionTarget, setRevisionTarget] = useState<RevisionTarget | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const isDesktop = useMediaQuery(DESKTOP)
@@ -192,8 +194,8 @@ function PostEditor({ id }: { id: string | undefined }) {
   }
 
   /**
-   * Revisions run against the saved post — flush pending edits first so the
-   * AI revises exactly what the author sees.
+   * Revisions and restores work on the saved post, so pending edits are saved
+   * first: nothing is lost and the AI revises what the author sees.
    */
   async function saveBeforeRevision(): Promise<boolean> {
     if (!post || !dirty) return true
@@ -388,7 +390,14 @@ function PostEditor({ id }: { id: string | undefined }) {
         </div>
         <p className="text-sm text-muted-foreground">
           {contentFormatLabel(post.format)}, {post.tone}
-          {post.angle ? `, ${post.angle}` : ''}. Version {post.version_count ?? 1}
+          {post.angle ? `, ${post.angle}` : ''}.{' '}
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="rounded-sm font-medium text-signal underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Version {post.version_count ?? 1}
+          </button>
           {post.trend ? (
             <>
               {' '}
@@ -703,6 +712,14 @@ function PostEditor({ id }: { id: string | undefined }) {
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         onQueued={() => navigate('/studio')}
+      />
+
+      <VersionHistoryDialog
+        postId={post.id}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        beforeRestore={saveBeforeRevision}
+        onRestored={handleRevisionApplied}
       />
 
       <ConfirmDialog

@@ -7,8 +7,10 @@ use App\Http\Controllers\Api\JobRunController;
 use App\Http\Controllers\Api\PostController;
 use App\Http\Controllers\Api\PostRevisionController;
 use App\Http\Controllers\Api\PostScheduleController;
+use App\Http\Controllers\Api\PostVersionController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\SourceController;
+use App\Http\Controllers\Api\SystemStatusController;
 use App\Http\Controllers\Api\TrendController;
 use App\Http\Middleware\EnforceSessionExpiry;
 use Illuminate\Http\JsonResponse;
@@ -64,6 +66,8 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
     Route::delete('/trends/{id}', [TrendController::class, 'destroy']);
     Route::post('/trends/{id}/restore', [TrendController::class, 'restore']);
 
+    Route::get('/system/status', SystemStatusController::class);
+
     // Automatic posts
     Route::get('/schedules', [PostScheduleController::class, 'index']);
     Route::post('/schedules', [PostScheduleController::class, 'store']);
@@ -91,6 +95,10 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
     Route::post('/posts/{post}/images/prompt', [ContentImageController::class, 'generatePrompt'])->middleware('throttle:ai');
     Route::post('/posts/{post}/images/upload', [ContentImageController::class, 'upload']);
     Route::delete('/images/{id}', [ContentImageController::class, 'destroy']);
+
+    // Saved versions
+    Route::get('/posts/{post}/versions', [PostVersionController::class, 'index']);
+    Route::post('/posts/{post}/versions/{version}/restore', [PostVersionController::class, 'restore']);
 
     // AI revision suggestions (hook/body corrections)
     Route::get('/posts/{post}/revisions', [PostRevisionController::class, 'index']);

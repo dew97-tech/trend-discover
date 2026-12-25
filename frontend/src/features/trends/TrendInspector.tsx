@@ -18,6 +18,7 @@ import {
   deleteTrend,
   fetchTrend,
   rescoreTrend,
+  restoreTrend,
   updateTrendWorkflowStatus,
   type TrendDetail,
 } from './api'
@@ -29,6 +30,7 @@ interface Props {
   onClose: () => void
   onStatusChange: (id: number, status: Trend['workflow_status']) => void
   onDeleted: (id: number) => void
+  onRestored: (id: number) => void
 }
 
 const DIMENSIONS = [
@@ -42,7 +44,7 @@ const DIMENSIONS = [
 ] as const
 
 /** Everything known about one trend, beside the list it was picked from. */
-export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted }: Props) {
+export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted, onRestored }: Props) {
   const navigate = useNavigate()
   const [trend, setTrend] = useState<TrendDetail | null>(null)
   const [failed, setFailed] = useState(false)
@@ -95,9 +97,21 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted }: 
     setDeleting(true)
     deleteTrend(trendId)
       .then(() => {
-        toast.success('Trend removed. Its mentions can group into new trends.')
         setConfirmDelete(false)
         onDeleted(trendId)
+        toast.success('Trend removed.', {
+          duration: 10_000,
+          action: {
+            label: 'Undo',
+            onClick: () =>
+              restoreTrend(trendId)
+                .then(() => {
+                  toast.success('Trend is back.')
+                  onRestored(trendId)
+                })
+                .catch(() => toast.error('Could not bring the trend back.')),
+          },
+        })
       })
       .catch((err: Error) => toast.error(err.message || 'Remove failed.'))
       .finally(() => setDeleting(false))
