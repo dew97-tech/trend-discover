@@ -6,6 +6,7 @@ use App\Models\ContentImage;
 use App\Models\ContentPost;
 use App\Models\JobRun;
 use App\Repositories\Contracts\JobRunRepositoryInterface;
+use App\Services\AI\PostGenerationService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -59,6 +60,19 @@ class GenerateImagePromptJob implements ShouldBeUnique, ShouldQueue
                 ->delete();
 
             $runs->finish($run, JobRun::STATUS_FAILED, error: 'Image-prompt limit reached for this post.');
+
+            return;
+        }
+
+        if (PostGenerationService::dailyBudgetRemaining() <= 0) {
+            ContentImage::query()
+                ->where('content_post_id', $this->postId)
+                ->where('type', \App\Enums\ImageType::Prompt->value)
+                ->where('status', 'pending')
+                ->update(['status' => 'failed']);
+
+            $log->error('blocked — daily AI call budget exhausted');
+            $runs->finish($run, JobRun::STATUS_FAILED, error: 'Daily AI call budget exhausted.');
 
             return;
         }

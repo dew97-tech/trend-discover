@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CircleNotchIcon, SparkleIcon } from '@phosphor-icons/react'
+import { CircleNotchIcon, SparkleIcon } from '@/lib/icons'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -83,7 +83,7 @@ export function FormatPickerDialog({
 
     generatePost(trendId, spec)
       .then(() => {
-        toast.success('Generation queued — it will appear in Post Studio shortly.')
+        toast.success('Writing started. The post appears in Studio when it is done.')
         onOpenChange(false)
         onQueued?.()
       })
@@ -103,7 +103,7 @@ export function FormatPickerDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <SparkleIcon className="size-4 text-signal" />
-            Create a post
+            Write a post
           </DialogTitle>
           <DialogDescription>
             One post per style + voice + angle. The AI researches the trend automatically.
@@ -134,7 +134,7 @@ export function FormatPickerDialog({
             <p className="text-xs text-muted-foreground">{contentFormatDescription(format)}</p>
             {duplicate ? (
               <p className="text-xs text-warning">
-                A {contentFormatLabel(format)} post already exists for this trend — creating
+                A {contentFormatLabel(format)} post already exists for this trend. Creating
                 again adds another one you can compare and delete.
               </p>
             ) : null}
@@ -180,7 +180,7 @@ export function FormatPickerDialog({
 
           <Button onClick={handleGenerate} disabled={submitting} className="w-full">
             {submitting ? <CircleNotchIcon className="size-4 animate-spin" /> : null}
-            Create post
+            Write post
           </Button>
         </div>
       </DialogContent>

@@ -48,7 +48,9 @@ class CollectSourceItemsJob implements ShouldQueue
             $rawItems = $factory->make($this->source)->collect($this->source);
 
             $rows = $rawItems
+                ->filter(fn ($item) => $item->hasWebUrl())
                 ->map(fn ($item) => $item->toRow($this->source->id))
+                ->values()
                 ->all();
 
             $inserted = $items->insertUniqueBatch($rows);

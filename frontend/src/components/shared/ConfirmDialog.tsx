@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CircleNotchIcon } from '@phosphor-icons/react'
+import { CircleNotchIcon } from '@/lib/icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

@@ -32,19 +32,19 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <div className="mx-auto max-w-3xl space-y-4 p-8">
         <div className="rounded-lg border border-danger/40 bg-danger-soft p-5">
-          <h1 className="text-lg font-semibold text-danger">Something crashed while rendering</h1>
+          <h1 className="text-lg font-semibold text-danger">This page crashed</h1>
           <p className="mt-1 text-sm text-danger/80">
-            The UI stopped to avoid corrupt state. Details below — refresh after fixing.
+            Reload to continue. Unsaved post edits are kept on this device.
           </p>
         </div>
 
-        <pre className="overflow-auto rounded-lg bg-surface-muted p-4 text-xs leading-relaxed">
-          {error.name}: {error.message}
-          {'\n\n'}
-          {error.stack}
-          {'\n\nComponent stack:\n'}
-          {info}
-        </pre>
+        {import.meta.env.DEV ? (
+          <pre className="overflow-auto rounded-lg bg-surface-muted p-4 text-xs leading-relaxed">
+            {error.stack}
+            {'\n\nComponent stack:\n'}
+            {info}
+          </pre>
+        ) : null}
 
         <button
           type="button"

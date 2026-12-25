@@ -38,10 +38,7 @@ export default function App() {
                     path="*"
                     element={
                       <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-start justify-center gap-4 px-4 py-10 sm:px-6">
-                        <span className="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase">
-                          404
-                        </span>
-                        <h1 className="font-serif text-4xl font-medium tracking-tight">
+                        <h1 className="text-2xl font-bold tracking-tight">
                           This page does not exist
                         </h1>
                         <p className="max-w-md text-sm text-muted-foreground">

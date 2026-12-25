@@ -10,7 +10,7 @@ import {
   SparkleIcon,
   TrashIcon,
   WarningIcon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { toast } from 'sonner'
 import { getFontEmbedCSS, toBlob, toPng } from 'html-to-image'
 import { Button } from '@/components/ui/button'
@@ -181,7 +181,7 @@ export function VisualPanel({ post }: Props) {
 
   async function handleCopyImage() {
     if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-      toast.error('Clipboard images are not supported here — use PNG download instead.')
+      toast.error('Clipboard images are not supported here. Download the PNG instead.')
       return
     }
 
@@ -195,9 +195,9 @@ export function VisualPanel({ post }: Props) {
       if (!blob) throw new Error('empty export')
 
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-      toast.success('Image copied — paste it straight into LinkedIn.')
+      toast.success('Image copied. Paste it into LinkedIn.')
     } catch {
-      toast.error('Copy failed — use PNG download instead.')
+      toast.error('Copy failed. Download the PNG instead.')
     } finally {
       setExporting(null)
     }
@@ -213,14 +213,14 @@ export function VisualPanel({ post }: Props) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="space-y-4">
       {/* ── Code card ────────────────────────────────────── */}
       <Card>
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
               Code card
-              <HelpTip text="ray.so-style shareable code card. Copy it as an image for LinkedIn — the export is 2x and sized so the code stays readable in the feed." />
+              <HelpTip text="ray.so-style shareable code card. Copy it as an image for LinkedIn. The export is 2x so the code stays readable in the feed." />
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">
               <Button
@@ -268,7 +268,7 @@ export function VisualPanel({ post }: Props) {
                     </SelectContent>
                   </Select>
 
-                  <label className="flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+                  <label className="flex h-8 items-center gap-2 rounded-md border border-border-strong px-2.5">
                     <span className="text-xs text-muted-foreground">Pad</span>
                     <input
                       type="range"
@@ -277,7 +277,7 @@ export function VisualPanel({ post }: Props) {
                       step={8}
                       value={padding}
                       onChange={(e) => setPadding(Number(e.target.value))}
-                      className="h-1.5 w-20 cursor-pointer appearance-none rounded-full bg-border accent-[var(--signal)]"
+                      className="w-20"
                       aria-label="Canvas padding"
                     />
                   </label>
@@ -459,7 +459,7 @@ export function VisualPanel({ post }: Props) {
                   </p>
                 ) : img.status === 'failed' ? (
                   <p className="text-xs text-danger">
-                    This prompt failed to generate — remove it and try again.
+                    This prompt failed to generate. Remove it and try again.
                   </p>
                 ) : (
                   <p className="text-xs leading-relaxed">{img.prompt_text}</p>
@@ -469,7 +469,7 @@ export function VisualPanel({ post }: Props) {
                   {img.status === 'ready' ? (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 text-[11px] text-signal hover:underline"
+                      className="inline-flex items-center gap-1 text-xs text-signal hover:underline"
                       onClick={() => {
                         void navigator.clipboard.writeText(img.prompt_text ?? '')
                         toast.success('Prompt copied.')
@@ -483,7 +483,7 @@ export function VisualPanel({ post }: Props) {
                   )}
                   <button
                     type="button"
-                    className="text-[11px] text-muted-foreground hover:text-danger"
+                    className="text-xs text-muted-foreground hover:text-danger"
                     onClick={() => void deleteImage(img.id).then(refresh)}
                   >
                     Remove
@@ -502,7 +502,7 @@ export function VisualPanel({ post }: Props) {
             <label
               className={cn(
                 'flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed py-2.5 text-xs text-muted-foreground transition-colors',
-                'hover:border-signal hover:text-signal',
+                'hover:border-signal hover:text-signal focus-within:ring-2 focus-within:ring-ring',
               )}
             >
               <ImageSquareIcon className="size-3.5" />
@@ -510,7 +510,7 @@ export function VisualPanel({ post }: Props) {
               <input
                 type="file"
                 accept="image/*"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
                   if (file) void handleUpload(file)
@@ -534,7 +534,7 @@ export function VisualPanel({ post }: Props) {
                     <button
                       type="button"
                       aria-label="Delete image"
-                      className="absolute -top-1.5 -right-1.5 hidden rounded-sm bg-danger p-1 text-destructive-foreground group-hover:block group-focus-within:block"
+                      className="absolute -top-1.5 -right-1.5 rounded-full bg-danger p-1 text-destructive-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       onClick={() => void deleteImage(upload.id).then(refresh)}
                     >
                       <TrashIcon className="size-3" />

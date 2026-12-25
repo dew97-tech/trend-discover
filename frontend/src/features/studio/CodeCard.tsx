@@ -136,7 +136,7 @@ export const CodeCard = forwardRef<HTMLDivElement, Props>(function CodeCard(
           </span>
 
           <span
-            className="shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider"
+            className="shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium uppercase tracking-wider"
             style={{ color: t.chrome, backgroundColor: t.chromeSoft }}
           >
             {languageLabel}

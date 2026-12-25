@@ -355,15 +355,16 @@ Persistent: Windows Task Scheduler → `php artisan schedule:run` every minute.
 ## 7. Frontend Architecture
 
 ```
-src/features/auth/      AuthProvider (token+expiry mgmt, 401 event, T-10min toast)
-src/features/dashboard/ DashboardPage  ← GET /api/dashboard (60s server cache)
-src/features/trends/    TrendExplorerPage (filters, cards, detail dialog, cursor paging)
-src/lib/api.ts          fetch wrapper: bearer token, JSON errors, 401 → clearSession+event
+src/features/auth/      AuthProvider (cookie session, 401 event, T-10min toast)
+src/features/dashboard/ DashboardPage + OpenGroundMap (crowding vs score)
+src/features/trends/    TrendExplorerPage (filters, list) + TrendInspector (docked detail)
+src/lib/api.ts          fetch wrapper: CSRF header, one 419 retry, JSON errors, 401 → event
+src/lib/drafts.ts       unsaved editor text, kept locally until saved
+src/lib/safe-url.ts     only http(s) feed/AI links may become an href
 ```
 
-Design system: `frontend/DESIGN.md` (Signal Desk) is the source of truth. Tokens live in
-`src/index.css` — cool paper/ink surfaces, one `--signal` accent, pastel status pairs,
-light + dark; tier colors `--score-high/medium/low` drive score badges.
+Design system: `frontend/DESIGN.md` (Open Ground) is the source of truth. Tokens live in
+`src/index.css`, light and dark.
 
 ## 8. Monitoring
 
@@ -514,24 +515,17 @@ same fixed-size node scaled by a `ResizeObserver`, not a reflow. **Copy image** 
 2x PNG to the clipboard (`toBlob` + `ClipboardItem`) for direct pasting into LinkedIn;
 PNG download remains. Pending generations render a fixed-aspect skeleton, so nothing jumps.
 
-## 11. UI Design System ("Signal Desk")
+## 11. UI Design System ("Open Ground")
 
-`frontend/DESIGN.md` is the source of truth. Shape: cool paper canvas (`#f2f4f7`) and
-tinted ink, hairline borders over shadows, a single `--signal` LinkedIn-blue accent for
-links/focus/live data, and pastel status pairs. Type: Geist for UI, Newsreader for page
-titles and hero statements, JetBrains Mono for numbers and meta — `index.css` holds the
-full token set for both themes.
+`frontend/DESIGN.md` is the source of truth. The interface is built around the product's
+question: which good topics are not crowded yet? `OpenGroundMap` plots crowding against
+score and marks the open zone; the cut-offs live in `lib/scores.ts`.
 
-Shell: a 56px sticky top bar with a ⌘K command palette (`layout/CommandPalette.tsx`)
-replaces the old sidebar; mobile navigation is a Radix dialog, and a skip link targets
-`#main-content`. Icons are Phosphor (bold weight via `IconContext`) — Lucide is removed.
-Shared primitives live in `components/shared/` (`PageHeader`, `SectionHeader`,
-`EmptyState`, `StatusBadge`, `ScorePill`, `StatTile` — a hairline metric readout,
-`Field`, `HelpTip`, `ConfirmDialog`, `CodeBlock`, `Toolbar`, `PostCard`). Formats and
-statuses stay single-source (`lib/content-formats.ts`, `lib/post-status.ts`,
-`lib/labels.ts`). Lists keep filters and tabs linkable through `useSearchParams`.
-Reduced motion, focus-visible rings, labeled controls and keyboard-operable rows are
-part of the baseline, not extras.
+Shell: a pine navigation rail on desktop, a top bar with bottom tabs on phones, and a ⌘K
+palette. Details dock beside their list instead of opening in a dialog. Icons come from
+Hugeicons through `lib/icons.tsx`. Formats and statuses stay single-source
+(`lib/content-formats.ts`, `lib/post-status.ts`, `lib/labels.ts`), and lists keep their
+filters in the URL.
 
 ## 12. What Comes Next
 

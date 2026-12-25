@@ -13,7 +13,7 @@ export function CodeBlock({ code, label, maxHeightClass = 'max-h-72', className 
   return (
     <div className={cn('overflow-hidden rounded-lg border border-border bg-surface-sunken', className)}>
       {label ? (
-        <div className="border-b border-border px-3 py-1.5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+        <div className="border-b border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
           {label}
         </div>
       ) : null}

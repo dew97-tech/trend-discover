@@ -62,7 +62,10 @@ class TrendRepository implements TrendRepositoryInterface
             )
             ->when(
                 $filters['search'] ?? null,
-                fn ($q, $search) => $q->whereFullText(['title', 'summary'], $search),
+                // SQLite has no FULLTEXT support; MySQL uses the index.
+                fn ($q, $search) => $q->getConnection()->getDriverName() === 'sqlite'
+                    ? $q->whereAny(['title', 'summary'], 'like', '%'.$search.'%')
+                    : $q->whereFullText(['title', 'summary'], $search),
             )
             ->orderByDesc('trend_score')
             ->orderByDesc('id')

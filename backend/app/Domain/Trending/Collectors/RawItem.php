@@ -19,6 +19,14 @@ final class RawItem
     ) {}
 
     /**
+     * Feeds are untrusted: only web links may be stored and later rendered.
+     */
+    public function hasWebUrl(): bool
+    {
+        return preg_match('#^https?://[^/\s]+#i', trim($this->url)) === 1;
+    }
+
+    /**
      * Stable identity for cross-source deduplication:
      * host + path, lowercased, stripped of www/query/fragment.
      */

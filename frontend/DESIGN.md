@@ -1,173 +1,121 @@
-# Trend Discover — Signal Desk design system
+# Trend Discover: Open Ground design system
 
-> Direction: an instrument-panel console for software engineers. Cool paper and
-> ink, one signal accent, hairlines over cards, data set in mono, page titles in
-> an editorial serif. Deliberately not a generic SaaS card kit.
+This document is the source of truth for the interface. Read it before adding UI and update it
+when the system changes.
 
-This document is the source of truth for the frontend visual language. Read it
-before adding UI; update it when the system changes.
+## The idea
+
+Trend Discover answers one question: **which good topics are not crowded yet?** The interface
+shows that answer as a map. Score runs up, crowding runs across, and the open zone sits top
+left. Everything else is a calm, familiar tool.
+
+The palette comes from survey maps: pine for the tool and its actions, marigold for ground
+nobody has claimed.
 
 ## Principles
 
-1. **Borders over shadows.** Structure comes from 1px hairlines and spacing.
-   Shadows exist only on overlays (dialogs, popovers, menus, toasts).
-2. **One accent.** LinkedIn blue (`--signal`) marks links, focus, selection and
-   live data. Everything else is ink on paper. Actions use ink, not blue.
-3. **Type does the hierarchy.** Serif for page titles and hero statements,
-   Geist for UI, JetBrains Mono for every number and data label.
-4. **Density with rhythm.** This is an operations tool: rows and ledgers over
-   decorative cards. Macro-whitespace between sections, tight grouping inside.
-5. **Motion is feedback, not decoration.** 150–200ms, explicit properties,
-   `transform`/`opacity` only. No entry animations on every section.
+1. **Marigold means open ground, or where you are.** It marks the map zone, the "Open" tag and
+   the current page. Never use it for buttons, warnings or decoration.
+2. **Pine acts.** Primary buttons, links, selection and focus.
+3. **Evidence sits beside the finding.** Details dock next to the list they came from. Dialogs
+   are for short, separate tasks such as confirming a delete.
+4. **Work stays on screen.** Lists keep their rows while refreshing. Unsaved text survives a
+   reload or an expired session.
+5. **Plain words.** Name what the user controls. No eyebrows above headings, no uppercase
+   labels, no filler.
 
-## Typefaces
+## Type
 
-| Role | Family | Token | Notes |
-|---|---|---|---|
-| UI, body, controls | Geist Variable | `font-sans` | Default via `body` |
-| Page titles, hero statements | Newsreader Variable | `font-serif` | `tracking-tight`, `font-medium` |
-| Numbers, code, meta labels | JetBrains Mono | `font-mono` | Weights 400 / 500 / 700 bundled |
-
-Rules:
-
-- Every number that can be compared or updated (scores, counts, durations,
-  latencies, character counts) is `font-mono tabular-nums`.
-- Micro labels are `font-mono text-[10px] uppercase tracking-[0.08em]`.
-  Use at most one per component; never stack eyebrows above every section.
-- Headings use `text-wrap: balance`; paragraphs use `text-wrap: pretty`.
-- Body copy is sentence case, active voice, specific. No exclamation marks,
-  no "Oops", no marketing clichés.
-
-## Color tokens
-
-Semantic tokens only — components never use raw hex. All tokens are defined for
-light and dark in `src/index.css`.
-
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--background` | `#f2f4f7` | `#0e1013` | App canvas |
-| `--surface` | `#ffffff` | `#16191e` | Panels, cards, inputs |
-| `--surface-muted` | `#e9edf2` | `#1d2127` | Hover fills, wells |
-| `--surface-sunken` | `#eef1f5` | `#111317` | Log blocks, dark input wells |
-| `--foreground` | `#15181d` | `#e6e9ee` | Ink |
-| `--muted-foreground` | `#5b6472` | `#98a2b3` | Secondary text |
-| `--border` | `#dde2e9` | `#272d36` | Hairlines |
-| `--border-strong` | `#c9d0d9` | `#39414c` | Input/outline borders |
-| `--primary` | `#15181d` | `#e6e9ee` | Action buttons (ink) |
-| `--signal` | `#0a66c2` | `#6ba6e8` | Links, focus, active data |
-| `--signal-soft` | `#e4effa` | `#16283c` | Signal washes |
-| `--success` / `--success-soft` | `#346538` / `#edf3ec` | `#7fbb8a` / `#16251a` | Ready, high scores |
-| `--warning` / `--warning-soft` | `#956400` / `#fbf3db` | `#d9b25f` / `#2a2312` | Review, medium scores |
-| `--danger` / `--danger-soft` | `#9f2f2d` / `#fdebec` | `#e08583` / `#2c1919` | Failures, destructive |
-| `--info` / `--info-soft` | `#1f6c9f` / `#e1f3fe` | `#7db3df` / `#152433` | Informational status |
-| `--code` / `--code-foreground` | `#0d1117` / `#e6edf3` | same | Code surfaces stay dark |
-
-Rules:
-
-- Never `#000` or `#fff`; always the tinted ink and paper tokens.
-- Status colors are always the pastel pair (soft background + strong text).
-- Text on soft fills must use the matching strong token, never white.
-
-## Shape and elevation
-
-- Radius scale: `--radius: 0.5rem` → `rounded-sm` 4px (chips, tags),
-  `rounded-md` 6px (controls), `rounded-lg` 8px (panels), `rounded-xl` 12px
-  (dialogs). Pills only for switches, progress and avatars-in-motion.
-- `--shadow-overlay` is the only shadow, on overlays only.
-- Panels are `bg-card` + `border border-border`, no shadow.
-- Interactive rows/cards get `hover:bg-surface-muted` or
-  `hover:border-signal/50`, plus `focus-visible:ring-2 ring-ring/40`.
-
-## Layering
-
-Stacking is explicit and single-source in `index.css`:
-
-| Token | Value | Layer |
+| Role | Family | Token |
 |---|---|---|
-| `--z-sticky` | 30 | Sticky header, editor action bar |
-| `--z-overlay` | 40 | Dialog backdrops |
-| `--z-modal` | 50 | Dialog content |
-| `--z-popover` | 60 | Select, dropdown, tooltip — must sit **above** dialogs |
-| `--z-toast` | 70 | Skip link (Sonner manages its own, higher) |
+| Everything | Schibsted Grotesk Variable | `font-sans` |
+| Code and logs only | JetBrains Mono | `font-mono` |
 
-Never give a portaled popper the overlay or modal layer: a Select opened inside a
-dialog is portaled to `body`, so z-index (`--z-popover`) is what keeps it on top,
-not DOM order. New overlay primitives must pick their layer from this table.
+- Page title `text-2xl font-bold`, section title `text-base font-semibold`, body `text-sm`,
+  meta `text-xs`. Nothing smaller than 12px.
+- Use `tabular-nums` only on columns of numbers (tables and `dd` get it by default). This face
+  also widens periods and commas in tabular mode, so never set it on prose.
+
+## Color
+
+Use semantic tokens. All are defined for light and dark in `src/index.css`.
+
+| Token | Use |
+|---|---|
+| `background`, `surface`, `surface-muted`, `surface-sunken` | Page, panels, hover and wells, logs |
+| `rail`, `rail-foreground`, `rail-muted`, `rail-hover` | Navigation rail and sign-in panel |
+| `highlight` | Marigold: open ground and current page |
+| `primary`, `signal`, `signal-soft` | Actions, links, selected rows |
+| `map-open`, `map-rest`, `map-zone` | Map marks and zone |
+| `success`, `warning`, `danger`, `info` + `-soft` | Status, always as a soft/strong pair with a label |
+
+- Scores use one hue from light to dark. A low score is not an error, so it is never red.
+- Color never carries meaning alone. Statuses have words, ranked map marks have numbers.
+
+## Crowding
+
+The API's `saturation` score is shown as **crowding**. Cut-offs live in `src/lib/scores.ts`:
+
+| Label | Crowding |
+|---|---|
+| Open | under 25 |
+| Filling up | 25 to 44 |
+| Crowded | 45 and up |
+
+They look low because the scorer rarely exceeds 60: a story in one of six sources lands near
+13. **Open ground** is a score of 55 or more with crowding under 25.
 
 ## Layout
 
-- Page container: `mx-auto max-w-[1200px] px-4 py-8 sm:px-6`.
-  Editorial flows (editor, settings) narrow to `max-w-[1100px]`/`max-w-[900px]`.
-- Navigation: a 56px sticky top bar, single line on `lg`, with a ⌘K command
-  palette. There is no sidebar.
-- Prefer ledgers (`divide-y` rows in one panel) for ranked data, and
-  asymmetric grids for mixed content. Avoid rows of equal feature cards.
-- Auth pages use a split layout: editorial statement left, form right.
-- Every filter, tab and search that shapes a list is reflected in the URL
-  (`useSearchParams`, `replace: true`).
+- Desktop (`lg` and up): 224px rail plus content, `max-w-[1280px]`.
+- Phones: top bar and five bottom tabs. Settings live in the account menu.
+- Trends docks a 420px inspector. Below `lg` it opens as a full-height dialog. The selected
+  trend is in the URL (`/trends?trend=12`).
+- The editor puts writing on the left and Preview, Quality or Visuals on the right. On phones
+  "Write" becomes a fourth tab.
+- Always give grids `grid-cols-1` at the base size, or long content widens the page on phones.
+- Filters, tabs and search live in the URL.
+
+## Shape and layers
+
+- Radius: 6px chips, 8px controls, 10px panels, 14px dialogs.
+- Panels have a border and no shadow. `shadow-overlay` is for overlays only.
+- Stacking order: `--z-sticky` 30, `--z-overlay` 40, `--z-modal` 50, `--z-popover` 60,
+  `--z-toast` 70. Popovers must stay above dialogs.
 
 ## Motion
 
-- Tokens: `--duration-fast: 120ms`, `--duration-base: 200ms`,
-  `--ease-out: cubic-bezier(0.16, 1, 0.3, 1)`.
-- Hover/active feedback: `active:translate-y-px`, color/background transitions.
-- Route content enters with `.route-enter` (4px rise, 200ms); this is the only
-  page-level animation.
-- `prefers-reduced-motion` is honored globally in `index.css`.
-- Never animate `top`, `left`, `width`, `height`; never use `transition-all`.
+- Buttons press to `scale(0.97)` in 150ms.
+- Overlays use `overlay-motion`: 180ms in from their trigger, 120ms out.
+- The command palette and page changes do not animate. They are used too often.
+- Animate `scale`, `opacity` and color. Never `transition: all`, never layout properties.
+- Reduced motion keeps fades and drops movement.
 
-## Iconography
+## Icons
 
-- Phosphor Icons (`@phosphor-icons/react`), weight `bold`, set once via
-  `IconContext` in `src/main.tsx`.
-- Icons are sized with `size-3`/`size-3.5`/`size-4` classes.
-- Decorative icons are `aria-hidden`; icon-only buttons require `aria-label`.
-- Lucide is removed; do not reintroduce it (`components.json` points at
-  `radix` so a future `shadcn add` does not pull Lucide back in).
+Hugeicons, through `src/lib/icons.tsx`. Never import the package directly: the wrapper sets
+stroke, size and `aria-hidden`. Icon-only buttons need an `aria-label`.
 
-## Component conventions
+## Accessibility
 
-- `src/components/ui/*` are the primitives (shadcn-derived, restyled to this
-  system). Page code composes them; it does not restyle them locally beyond
-  layout classes.
-- `src/components/shared/*` are product primitives: `PageHeader`,
-  `SectionHeader`, `StatTile` (hairline readout, no card), `EmptyState`,
-  `PostCard`, `Field`, `HelpTip`, `ConfirmDialog`, `ScorePill`, `StatusBadge`,
-  `CodeBlock`, `Toolbar`.
-- Loading uses skeletons shaped like the real content; empty and error states
-  are composed, specific, and actionable.
-- Every interactive element ships default, hover, focus-visible, active and
-  disabled states. Focus rings are `ring-2 ring-ring/40`.
+- Tabs switch panels and must own one (`TabsContent`). For list filters and settings use
+  `FilterGroup`.
+- One `h1` per page and a skip link to `#main-content`.
+- Rows are real buttons or links, with no controls nested inside them.
+- Dialogs focus themselves on open and return focus on close. `ui/dialog.tsx` handles both.
+- The map has a table view with the same data and links.
 
-## Accessibility baseline
+## Untrusted content
 
-- Skip link to `#main-content`; one `<h1>` per page; heading levels do not skip.
-- All form controls have labels (`htmlFor` or `aria-label`); search inputs are
-  labeled; range/number inputs are labeled.
-- Clickable rows and cards are real `<button>`s (or carry `role`, `tabIndex`
-  and Enter/Space handling). Never a bare `<div onClick>`.
-- Dialogs trap focus and close on Escape (Radix). Mobile navigation and the
-  command palette are dialogs, not custom overlays.
-- Dates and numbers use `Intl` via `toLocaleDateString`/`toLocaleString`.
-- No zoom blocking, no paste blocking, no autoplaying motion.
+Feed and AI links go through `safeUrl()` before they become an `href`. Never use
+`dangerouslySetInnerHTML`. The built app's Content Security Policy is in `vite.config.ts`.
 
-## Export cards (Visuals tab)
+## Export cards
 
-Snippet cards are standalone LinkedIn artifacts, not app surfaces: a flat
-canvas color (never a gradient), a `#0d1117` code window matching `--code`,
-neutral window controls, and a hairline ring instead of an overlay shadow.
-Token colors are fixed (`github-dark-default`, code foreground `#e6edf3`) so an
-export is byte-identical in light and dark themes; `paper` is the default
-canvas. Never give the canvas a gradient or a drop shadow — the card must live
-in the same visual world as the app.
+Snippet cards are standalone images, not app surfaces. They keep a flat canvas, a `#0d1117`
+code window and fixed token colors, so an export looks the same in both themes.
 
 ## Provenance
 
-Built after a full UI audit against these open-source guidance sets, applied
-and kept in `.agents/skills/`:
-
-- `minimalist-ui` (taste-skill) — editorial restraint, pastel statuses, hairlines
-- `redesign-existing-projects` (taste-skill) — audit-first upgrade order
-- `design-taste-frontend` (taste-skill v2) — anti-slop tells and state cycles
-- `web-design-guidelines` (vercel-labs) — web interface compliance
-- `frontend-design` (anthropics) — distinct direction and self-critique
+Guidance applied: `impeccable` (operate mode, craft floor, detector), `taste-skill` (workspace
+and operations), `emilkowalski/skills` (design engineering and animation review).

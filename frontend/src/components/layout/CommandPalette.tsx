@@ -11,7 +11,7 @@ import {
   SquaresFourIcon,
   SunIcon,
   type Icon,
-} from '@phosphor-icons/react'
+} from '@/lib/icons'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -75,7 +75,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'jobs',
-        label: 'Jobs',
+        label: 'Automation',
         group: 'Go to',
         icon: PulseIcon,
         keywords: 'pipeline runs logs',
@@ -181,7 +181,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg"
+        className="top-[12%] translate-y-0 animate-none! gap-0 overflow-hidden p-0 sm:max-w-lg"
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
         <div className="border-b border-border transition-colors duration-150 focus-within:border-signal/50">
@@ -226,13 +226,13 @@ export function CommandPalette({ open, onOpenChange }: Props) {
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => select(index)}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors duration-100',
+                    'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ',
                     active ? 'bg-accent text-accent-foreground' : 'text-foreground',
                   )}
                 >
                   <CommandIcon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{command.label}</span>
-                  <span className="shrink-0 font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {command.group}
                   </span>
                 </button>
@@ -240,7 +240,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
             })
           )}
         </div>
-        <div className="flex items-center gap-4 border-t border-border px-4 py-2 font-mono text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-xs text-muted-foreground max-sm:hidden">
           <span>↑↓ move</span>
           <span>↵ run</span>
           <span>esc close</span>

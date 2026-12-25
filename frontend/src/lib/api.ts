@@ -1,17 +1,7 @@
-const TOKEN_KEY = 'td_token'
-const EXPIRY_KEY = 'td_expires_at'
-const USER_KEY = 'td_user'
-
 export interface AuthUser {
   id: number
   name: string
   email: string
-}
-
-export interface AuthResult {
-  user: AuthUser
-  token: string
-  expires_at: string
 }
 
 export class ApiError extends Error {
@@ -26,67 +16,56 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+// Earlier versions kept the bearer token in localStorage, where any injected
+// script could read it. Sessions now live in an HttpOnly cookie.
+for (const key of ['td_token', 'td_expires_at', 'td_user']) localStorage.removeItem(key)
+
+function csrfToken(): string | null {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+
+  return match ? decodeURIComponent(match[1]) : null
 }
 
-export function getExpiresAt(): number | null {
-  const raw = localStorage.getItem(EXPIRY_KEY)
-  return raw ? Number(raw) : null
+async function refreshCsrfToken(): Promise<void> {
+  await fetch('/api/sanctum/csrf-cookie', { headers: { Accept: 'application/json' } })
 }
 
-export function getStoredUser(): AuthUser | null {
-  const raw = localStorage.getItem(USER_KEY)
-
-  if (raw === null) return null
-
-  try {
-    const parsed = JSON.parse(raw) as AuthUser
-
-    return typeof parsed?.id === 'number' ? parsed : null
-  } catch {
-    // Corrupted storage must never take the whole app down.
-    localStorage.removeItem(USER_KEY)
-    return null
-  }
-}
-
-export function storeSession(result: AuthResult): void {
-  localStorage.setItem(TOKEN_KEY, result.token)
-  localStorage.setItem(EXPIRY_KEY, String(new Date(result.expires_at).getTime()))
-  localStorage.setItem(USER_KEY, JSON.stringify(result.user))
-}
-
-export function clearSession(): void {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(EXPIRY_KEY)
-  localStorage.removeItem(USER_KEY)
-}
-
-interface RequestOptions extends Omit<RequestInit, 'body'> {
+interface RequestOptions extends Omit<RequestInit, 'body' | 'headers'> {
+  /** FormData is sent as is, anything else as JSON. */
   body?: unknown
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, headers = {}, ...rest } = options
+function send(path: string, { body, ...rest }: RequestOptions): Promise<Response> {
+  const isForm = body instanceof FormData
+  const token = csrfToken()
 
-  const token = getToken()
-
-  const response = await fetch(`/api${path}`, {
+  return fetch(`/api${path}`, {
     ...rest,
     headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       Accept: 'application/json',
-      ...headers,
+      ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { 'X-XSRF-TOKEN': token } : {}),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const writes = (options.method ?? 'GET') !== 'GET'
+
+  if (writes && csrfToken() === null) await refreshCsrfToken()
+
+  let response = await send(path, options)
+
+  // The CSRF token rotates with the session; one retry covers a stale tab.
+  if (response.status === 419) {
+    await refreshCsrfToken()
+    response = await send(path, options)
+  }
 
   if (response.status === 401 && !path.startsWith('/auth/')) {
-    clearSession()
     window.dispatchEvent(new CustomEvent('auth:unauthorized'))
-    throw new ApiError(401, 'Session expired. Please sign in again.')
+    throw new ApiError(401, 'Your session ended. Sign in again.')
   }
 
   if (!response.ok) {
@@ -98,8 +77,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       message = typeof payload.message === 'string' ? payload.message : message
       errors = payload.errors
     } catch {
-      // non-JSON error body — keep default message
+      // Non-JSON error body: keep the default message.
     }
+
+    if (response.status === 429) message = 'Too many requests. Wait a minute, then try again.'
 
     throw new ApiError(response.status, message, errors)
   }

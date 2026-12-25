@@ -1,6 +1,16 @@
 import { api } from '@/lib/api'
 import type { Trend } from './types'
 
+/** Laravel resource collections put the cursor under `meta`. */
+interface CursorPage<T> {
+  data: T[]
+  meta: { next_cursor: string | null }
+}
+
+function flattenPage<T>({ data, meta }: CursorPage<T>): { data: T[]; next_cursor: string | null } {
+  return { data, next_cursor: meta.next_cursor }
+}
+
 export interface TrendFilters {
   search?: string
   category_id?: string
@@ -17,18 +27,22 @@ export interface PaginatedTrends {
   next_cursor: string | null
 }
 
-export function fetchTrends(filters: TrendFilters, cursor?: string | null): Promise<PaginatedTrends> {
+export function fetchTrends(
+  filters: TrendFilters,
+  cursor?: string | null,
+  perPage = 12,
+): Promise<PaginatedTrends> {
   const params = new URLSearchParams()
 
   Object.entries(filters).forEach(([key, value]) => {
     if (value) params.set(key, value)
   })
 
-  params.set('per_page', '12')
+  params.set('per_page', String(perPage))
 
   if (cursor) params.set('cursor', cursor)
 
-  return api<PaginatedTrends>(`/trends?${params.toString()}`)
+  return api<CursorPage<Trend>>(`/trends?${params.toString()}`).then(flattenPage)
 }
 
 export interface TrendDetail extends Trend {
@@ -178,7 +192,12 @@ export function generatePost(trendId: number, spec: GenerateSpec): Promise<{ mes
   })
 }
 
-export function getPendingGenerations(): Array<{ trendId: number; queuedAt: number }> {
+export interface PendingGeneration {
+  trendId: number
+  queuedAt: number
+}
+
+export function getPendingGenerations(): PendingGeneration[] {
   try {
     return (
       JSON.parse(localStorage.getItem('td_pending_generations') ?? '[]') as Array<{
@@ -189,6 +208,18 @@ export function getPendingGenerations(): Array<{ trendId: number; queuedAt: numb
   } catch {
     return []
   }
+}
+
+/** True once the trend has a post written after its generation was queued. */
+export function generationLanded(entry: PendingGeneration, groups: PostGroup[]): boolean {
+  // Timestamps from the API have whole seconds; allow a little clock drift.
+  const since = entry.queuedAt - 5_000
+
+  return groups.some(
+    (group) =>
+      group.trend.id === entry.trendId &&
+      group.posts.some((post) => post.generated_at && new Date(post.generated_at).getTime() >= since),
+  )
 }
 
 export function clearPendingGeneration(trendId: number): void {
@@ -224,7 +255,7 @@ export function fetchPosts(filters: ContentPostFilters = {}): Promise<PaginatedP
 
   if (cursor) params.set('cursor', cursor)
 
-  return api<PaginatedPosts>(`/posts?${params.toString()}`)
+  return api<CursorPage<ContentPost>>(`/posts?${params.toString()}`).then(flattenPage)
 }
 
 export function fetchPost(id: number): Promise<{ data: ContentPost }> {

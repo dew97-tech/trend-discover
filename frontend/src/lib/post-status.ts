@@ -97,3 +97,11 @@ export function postStatusActions(status: string): PostStatusAction[] {
 export function isPosted(status: string): boolean {
   return status === 'published'
 }
+
+/** List filters shared by Studio and Library. */
+export const POST_FILTERS = [
+  { value: 'active', label: 'Active' },
+  { value: 'published', label: 'Posted' },
+  { value: 'archived', label: 'Archived' },
+  { value: 'all', label: 'All' },
+]

@@ -1,31 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import {
-  BooksIcon,
-  CaretDownIcon,
-  CrosshairIcon,
-  DesktopIcon,
-  GearSixIcon,
-  ListIcon,
-  MagnifyingGlassIcon,
-  MoonIcon,
-  NotePencilIcon,
-  PulseIcon,
-  SignOutIcon,
-  SquaresFourIcon,
-  SunIcon,
-  type Icon,
-} from '@phosphor-icons/react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,10 +13,24 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/features/auth/AuthProvider'
+import {
+  BooksIcon,
+  CaretUpIcon,
+  CrosshairIcon,
+  DesktopIcon,
+  GearSixIcon,
+  MagnifyingGlassIcon,
+  MoonIcon,
+  NotePencilIcon,
+  PulseIcon,
+  SignOutIcon,
+  SquaresFourIcon,
+  SunIcon,
+  type Icon,
+} from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { BrandMark } from './BrandMark'
 import { CommandPalette } from './CommandPalette'
-import { ThemeToggle } from './ThemeToggle'
 
 interface NavItem {
   to: string
@@ -49,70 +39,83 @@ interface NavItem {
   end?: boolean
 }
 
-const NAV_ITEMS: NavItem[] = [
+const PRIMARY: NavItem[] = [
   { to: '/', label: 'Overview', icon: SquaresFourIcon, end: true },
   { to: '/trends', label: 'Trends', icon: CrosshairIcon },
   { to: '/studio', label: 'Studio', icon: NotePencilIcon },
   { to: '/library', label: 'Library', icon: BooksIcon },
-  { to: '/jobs', label: 'Jobs', icon: PulseIcon },
-  { to: '/settings', label: 'Settings', icon: GearSixIcon },
+  { to: '/jobs', label: 'Automation', icon: PulseIcon },
 ]
 
-function NavEntries({ onNavigate }: { onNavigate?: () => void }) {
+const SETTINGS: NavItem = { to: '/settings', label: 'Settings', icon: GearSixIcon }
+
+const RAIL_FOCUS = 'focus-visible:ring-2 focus-visible:ring-highlight focus-visible:outline-none'
+
+function RailLink({ to, label, icon: NavIcon, end }: NavItem) {
   return (
-    <nav className="flex-1 space-y-0.5 px-3 py-2" aria-label="Primary">
-      {NAV_ITEMS.map(({ to, label, icon: NavIcon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-150',
-              isActive
-                ? 'bg-accent font-medium text-accent-foreground'
-                : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground',
-            )
-          }
-        >
-          <NavIcon className="size-4 shrink-0" />
-          {label}
-        </NavLink>
-      ))}
-    </nav>
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        cn(
+          'flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
+          RAIL_FOCUS,
+          isActive
+            ? 'bg-highlight text-highlight-foreground'
+            : 'text-rail-foreground hover:bg-rail-hover',
+        )
+      }
+    >
+      <NavIcon className="size-[18px] shrink-0" />
+      {label}
+    </NavLink>
   )
 }
 
-function ThemeMenuItems() {
+function AccountMenu({ onSignOut, children }: { onSignOut: () => void; children: React.ReactNode }) {
+  const { user } = useAuth()
   const { theme = 'system', setTheme } = useTheme()
 
   return (
-    <>
-      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-        Theme
-      </DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-        <DropdownMenuRadioItem value="light">
-          <SunIcon className="size-4" /> Light
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="dark">
-          <MoonIcon className="size-4" /> Dark
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="system">
-          <DesktopIcon className="size-4" /> System
-        </DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="font-normal">
+          <span className="block truncate text-sm font-medium">{user?.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="lg:hidden">
+          <Link to="/settings">
+            <GearSixIcon className="size-4" /> Settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme} aria-label="Theme">
+          <DropdownMenuRadioItem value="light">
+            <SunIcon className="size-4" /> Light
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">
+            <MoonIcon className="size-4" /> Dark
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">
+            <DesktopIcon className="size-4" /> Match system
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={onSignOut}>
+          <SignOutIcon className="size-4" />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
 export function AppShell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const initials = user?.name.slice(0, 2).toUpperCase()
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -125,147 +128,125 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  async function handleLogout() {
-    await logout()
-    toast.info('Signed out.')
-    navigate('/login')
+  function handleLogout() {
+    logout()
+      .then(() => {
+        toast.info('Signed out.')
+        navigate('/login')
+      })
+      .catch(() => null)
   }
 
   return (
-    <div className="min-h-svh">
+    <div className="min-h-svh lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[var(--z-toast)] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[var(--z-toast)] focus:rounded-md focus:bg-highlight focus:px-3 focus:py-2 focus:text-sm focus:text-highlight-foreground"
       >
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-[var(--z-sticky)] border-b border-border bg-surface/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 sm:px-6">
-          <Link
-            to="/"
-            className="flex shrink-0 items-center gap-2.5 rounded-sm focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-          >
-            <BrandMark />
-            <span className="font-semibold tracking-tight">Trend Discover</span>
-          </Link>
+      {/* Desktop rail */}
+      <aside className="sticky top-0 hidden h-svh flex-col bg-rail text-rail-foreground lg:flex">
+        <Link to="/" className={cn('m-3 flex items-center gap-2.5 rounded-md p-1.5', RAIL_FOCUS)}>
+          <BrandMark />
+          <span className="font-bold tracking-tight">Trend Discover</span>
+        </Link>
 
-          <nav className="ml-2 hidden items-center gap-0.5 lg:flex" aria-label="Primary">
-            {NAV_ITEMS.map(({ to, label, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'relative rounded-md px-3 py-2 text-sm transition-colors duration-150',
-                    isActive
-                      ? 'font-medium text-foreground after:absolute after:inset-x-3 after:-bottom-[9px] after:h-0.5 after:bg-signal'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )
-                }
-              >
-                {label}
-              </NavLink>
-            ))}
-          </nav>
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className={cn(
+            'mx-3 mb-4 flex h-9 items-center gap-3 rounded-md border border-rail-border px-3 text-sm text-rail-muted transition-colors duration-150 hover:bg-rail-hover hover:text-rail-foreground',
+            RAIL_FOCUS,
+          )}
+        >
+          <MagnifyingGlassIcon className="size-4" />
+          Go to
+          <kbd className="ml-auto text-xs">⌘K</kbd>
+        </button>
 
-          <div className="ml-auto flex items-center gap-1.5">
+        <nav className="flex-1 space-y-1 px-3" aria-label="Primary">
+          {PRIMARY.map((item) => (
+            <RailLink key={item.to} {...item} />
+          ))}
+        </nav>
+
+        <div className="space-y-1 border-t border-rail-border p-3">
+          <RailLink {...SETTINGS} />
+          <AccountMenu onSignOut={handleLogout}>
             <button
               type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="hidden h-8 items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm text-muted-foreground transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:flex"
+              className={cn(
+                'flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-rail-hover',
+                RAIL_FOCUS,
+              )}
             >
-              <MagnifyingGlassIcon className="size-3.5" />
-              <span className="pr-8">Search</span>
-              <kbd className="rounded-sm border border-border bg-surface-muted px-1.5 font-mono text-[10px] text-muted-foreground">
-                ⌘K
-              </kbd>
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-rail-hover text-xs font-semibold">
+                {initials}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm">{user?.name}</span>
+              <CaretUpIcon className="size-4 shrink-0 text-rail-muted" />
             </button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Search"
-              onClick={() => setPaletteOpen(true)}
-              className="sm:hidden"
-            >
-              <MagnifyingGlassIcon className="size-4" />
-            </Button>
-
-            <ThemeToggle />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Account menu"
-                  className="flex items-center gap-1.5 rounded-md p-0.5 transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-                >
-                  <Avatar>
-                    <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
-                      {user?.name.slice(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <CaretDownIcon className="hidden size-3 text-muted-foreground sm:block" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="font-normal">
-                  <span className="block truncate text-sm font-medium">{user?.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <ThemeMenuItems />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
-                  <SignOutIcon className="size-4" />
-                  Sign out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <Dialog open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Open navigation"
-                  className="lg:hidden"
-                >
-                  <ListIcon className="size-4" />
-                </Button>
-              </DialogTrigger>
-              <DialogContent
-                showCloseButton={false}
-                className="inset-x-0 top-14 max-h-[calc(100dvh-3.5rem)] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto overscroll-contain rounded-none border-x-0 border-t-0 p-0 data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top"
-              >
-                <DialogTitle className="sr-only">Navigation</DialogTitle>
-                <div className="flex items-center justify-between px-5 pt-4 pb-1">
-                  <span className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
-                    Navigate
-                  </span>
-                  <ThemeToggle />
-                </div>
-                <NavEntries onNavigate={() => setMobileNavOpen(false)} />
-                <div className="border-t border-border p-4">
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 hover:bg-surface-muted hover:text-foreground"
-                  >
-                    <SignOutIcon className="size-4" />
-                    Sign out
-                  </button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
+          </AccountMenu>
         </div>
+      </aside>
+
+      {/* Mobile bar */}
+      <header className="sticky top-0 z-[var(--z-sticky)] flex h-14 items-center gap-1 bg-rail px-4 text-rail-foreground lg:hidden">
+        <Link to="/" className={cn('flex items-center gap-2.5 rounded-md', RAIL_FOCUS)}>
+          <BrandMark />
+          <span className="font-bold tracking-tight">Trend Discover</span>
+        </Link>
+        <button
+          type="button"
+          aria-label="Go to a page"
+          onClick={() => setPaletteOpen(true)}
+          className={cn('ml-auto flex size-11 items-center justify-center rounded-md', RAIL_FOCUS)}
+        >
+          <MagnifyingGlassIcon className="size-5" />
+        </button>
+        <AccountMenu onSignOut={handleLogout}>
+          <button
+            type="button"
+            aria-label={`${initials}, account and settings`}
+            className={cn('-mr-2 flex size-11 items-center justify-center rounded-md', RAIL_FOCUS)}
+          >
+            <span className="flex size-8 items-center justify-center rounded-full bg-rail-hover text-xs font-semibold">
+              {initials}
+            </span>
+          </button>
+        </AccountMenu>
       </header>
 
-      <main id="main-content" key={location.pathname} className="route-enter">
+      <main id="main-content" tabIndex={-1} className="min-w-0 pb-20 outline-none lg:pb-0">
         <Outlet />
       </main>
+
+      {/* Mobile tabs */}
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] grid grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {PRIMARY.map(({ to, label, icon: NavIcon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                'group flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
+                isActive ? 'text-foreground' : 'text-muted-foreground',
+              )
+            }
+          >
+            <span className="flex h-7 w-12 items-center justify-center rounded-full group-aria-[current=page]:bg-highlight group-aria-[current=page]:text-highlight-foreground">
+              <NavIcon className="size-5" />
+            </span>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>

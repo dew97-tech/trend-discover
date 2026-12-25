@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BooksIcon, CircleNotchIcon, DotsThreeIcon } from '@phosphor-icons/react'
+import { BooksIcon, CircleNotchIcon, MagnifyingGlassIcon } from '@/lib/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,22 +12,17 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { PostCard } from '@/components/shared/PostCard'
+import { Card } from '@/components/ui/card'
+import { PostRow } from '@/components/shared/PostRow'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterGroup } from '@/components/shared/FilterGroup'
+import { LoadFailed } from '@/components/shared/LoadFailed'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Toolbar } from '@/components/shared/Toolbar'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { CONTENT_FORMATS } from '@/lib/content-formats'
-import { postStatusActions } from '@/lib/post-status'
 import { deletePost, fetchPosts, updatePostStatus, type ContentPost } from '../trends/api'
+import { POST_FILTERS } from '@/lib/post-status'
 
 const TAB_FILTERS: Record<string, string> = {
   active: 'draft,review,ready',
@@ -49,6 +44,8 @@ export function LibraryPage() {
   const [debounced, setDebounced] = useState(() => searchParams.get('q') ?? '')
   const [pendingDelete, setPendingDelete] = useState<ContentPost | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const request = useRef(0)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 350)
@@ -83,22 +80,31 @@ export function LibraryPage() {
   const load = useCallback(
     (cursor?: string | null) => {
       const isLoadMore = Boolean(cursor)
+      // Only the newest request may update the list.
+      const id = ++request.current
 
       if (isLoadMore) setLoadingMore(true)
-      else setPosts(null)
 
       fetchPosts({ ...filters, ...(cursor ? { cursor } : {}) })
         .then((res) => {
+          if (id !== request.current) return
+          setFailed(false)
           setPosts((prev) => (isLoadMore && prev ? [...prev, ...res.data] : res.data))
           setNextCursor(res.next_cursor ?? null)
         })
-        .catch(() => toast.error('Failed to load posts.'))
+        .catch(() => {
+          if (id !== request.current) return
+          setFailed(true)
+          toast.error('Could not load posts.', { id: 'posts-load' })
+        })
         .finally(() => setLoadingMore(false))
     },
     [filters],
   )
 
   useEffect(() => {
+    setPosts(null)
+    setFailed(false)
     load()
   }, [load])
 
@@ -130,33 +136,29 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        title="Post Library"
-        description="Every generated post — search, filter and update its status."
+        title="Library"
+        description="Every post in one list, newest edit first."
       />
 
       <Toolbar className="justify-between">
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="published">Posted</TabsTrigger>
-            <TabsTrigger value="archived">Archived</TabsTrigger>
-            <TabsTrigger value="all">All</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <FilterGroup label="Show posts" value={tab} options={POST_FILTERS} onChange={setTab} />
 
-        <div className="flex items-center gap-2">
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search posts…"
-            aria-label="Search posts"
-            spellCheck={false}
-            className="h-8 w-48 text-sm"
-          />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="relative flex-1 sm:w-64 sm:flex-none">
+            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search posts"
+              aria-label="Search posts"
+              spellCheck={false}
+              className="pl-9"
+            />
+          </div>
           <Select value={format} onValueChange={setFormat}>
-            <SelectTrigger size="sm" className="w-44" aria-label="Filter by style">
+            <SelectTrigger className="w-40 sm:w-44" aria-label="Filter by style">
               <SelectValue placeholder="Style" />
             </SelectTrigger>
             <SelectContent className="max-h-72">
@@ -171,17 +173,26 @@ export function LibraryPage() {
         </div>
       </Toolbar>
 
-      {!posts ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-36 rounded-lg" />
+      {!posts && failed ? (
+        <LoadFailed onRetry={() => load()} />
+      ) : !posts ? (
+        <Card className="gap-0 divide-y divide-border p-0" aria-busy>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="space-y-2 px-4 py-3.5">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
           ))}
-        </div>
+        </Card>
       ) : posts.length === 0 ? (
         <EmptyState
           icon={BooksIcon}
-          title="Nothing here yet"
-          description="Generate a post from a trend and it will show up in this library."
+          title={debounced || format !== 'all' ? 'No posts match' : 'No posts here yet'}
+          description={
+            debounced || format !== 'all'
+              ? 'Try another word or style.'
+              : 'Write a post from a trend and it shows up here.'
+          }
           action={
             <Button variant="outline" size="sm" onClick={() => navigate('/trends')}>
               Browse trends
@@ -190,62 +201,17 @@ export function LibraryPage() {
         />
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Card className="gap-0 divide-y divide-border overflow-hidden p-0">
             {posts.map((post) => (
-              <PostCard
+              <PostRow
                 key={post.id}
-                title={post.title}
-                hook={post.hook}
-                format={post.format}
-                tone={post.tone}
-                status={post.status}
-                qualityScore={post.quality_score}
-                hashtagCount={post.hashtags?.length ?? 0}
-                onClick={() => navigate(`/studio/${post.id}`)}
-                metaLeft={<span>v{post.version_count ?? 1}</span>}
-                metaRight={
-                  <span>
-                    {post.published_at
-                      ? `posted ${new Date(post.published_at).toLocaleDateString()}`
-                      : post.updated_at || post.generated_at
-                        ? new Date(post.updated_at ?? post.generated_at ?? 0).toLocaleDateString()
-                        : '—'}
-                  </span>
-                }
-                actions={
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Post actions"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <DotsThreeIcon className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                      {postStatusActions(post.status).map((action) => (
-                        <DropdownMenuItem
-                          key={action.status}
-                          onClick={() => void changeStatus(post.id, action.status)}
-                        >
-                          {action.label}
-                        </DropdownMenuItem>
-                      ))}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setPendingDelete(post)}
-                      >
-                        Delete post
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                }
+                post={post}
+                showTrend
+                onStatusChange={(p, status) => void changeStatus(p.id, status)}
+                onDelete={setPendingDelete}
               />
             ))}
-          </div>
+          </Card>
 
           {nextCursor ? (
             <div className="flex justify-center">

@@ -1,15 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import {
-  api,
-  clearSession,
-  getExpiresAt,
-  getStoredUser,
-  storeSession,
-  type AuthResult,
-  type AuthUser,
-} from '@/lib/api'
+import { api, ApiError, type AuthUser } from '@/lib/api'
+import { clearAllDrafts } from '@/lib/drafts'
 
 interface AuthContextValue {
   user: AuthUser | null
@@ -17,87 +10,77 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string, passwordConfirmation: string) => Promise<void>
   logout: () => Promise<void>
-  refreshSession: (email: string, password: string) => Promise<void>
 }
+
+const EXPIRY_WARNING_MS = 10 * 60 * 1000
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-const EXPIRY_WARNING_MS = 10 * 60 * 1000 // warn 10 minutes before expiry
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(getStoredUser())
+  const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
-  const warningShown = useRef(false)
+  const [expiresAt, setExpiresAt] = useState<number | null>(null)
+
+  const start = useCallback((nextUser: AuthUser, expiry: string) => {
+    setUser(nextUser)
+    setExpiresAt(new Date(expiry).getTime())
+  }, [])
 
   useEffect(() => {
-    const token = localStorage.getItem('td_token')
-
-    if (!token) {
-      setUser(null)
-      setLoading(false)
-      return
-    }
-
-    if (getExpiresAt() !== null && getExpiresAt()! < Date.now()) {
-      clearSession()
-      setUser(null)
-      setLoading(false)
-      return
-    }
-
-    api<{ data: AuthUser }>('/auth/me')
-      .then((res) => setUser(res.data))
+    api<{ data: AuthUser; expires_at: string }>('/auth/me')
+      .then((res) => start(res.data, res.expires_at))
       .catch(() => setUser(null))
       .finally(() => setLoading(false))
-  }, [])
+  }, [start])
 
-  const finishLogin = useCallback((result: AuthResult) => {
-    storeSession(result)
-    setUser(result.user)
-    warningShown.current = false
-  }, [])
-
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const result = await api<AuthResult>('/auth/login', {
-        method: 'POST',
-        body: { email, password },
-      })
-      finishLogin(result)
-    },
-    [finishLogin],
-  )
+  const login = useCallback(async (email: string, password: string) => {
+    const result = await api<{ user: AuthUser; expires_at: string }>('/auth/login', {
+      method: 'POST',
+      body: { email, password },
+    })
+    start(result.user, result.expires_at)
+  }, [start])
 
   const register = useCallback(
     async (name: string, email: string, password: string, passwordConfirmation: string) => {
-      const result = await api<AuthResult>('/auth/register', {
+      const result = await api<{ user: AuthUser; expires_at: string }>('/auth/register', {
         method: 'POST',
-        body: {
-          name,
-          email,
-          password,
-          password_confirmation: passwordConfirmation,
-        },
+        body: { name, email, password, password_confirmation: passwordConfirmation },
       })
-      finishLogin(result)
+      start(result.user, result.expires_at)
     },
-    [finishLogin],
+    [start],
   )
 
+  // The cookie is HttpOnly, so only the server can end the session. A failure
+  // is thrown to the caller instead of pretending the user is signed out.
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST' })
-    } catch {
-      // token may already be dead — clearing locally is what matters
+    } catch (err) {
+      // 401 means the session already ended, which is what was asked for.
+      if (err instanceof ApiError && err.status === 401) {
+        clearAllDrafts()
+        setUser(null)
+        return
+      }
+      toast.error('Could not sign out. Check your connection and try again.')
+      throw err
     }
-    clearSession()
+    clearAllDrafts()
     setUser(null)
   }, [])
 
   useEffect(() => {
     function handleUnauthorized() {
-      setUser(null)
-      toast.error('Your session ended. Please sign in again.')
+      setUser((current) => {
+        if (current) {
+          toast.error('Your session ended. Sign in to continue; unsaved edits are kept.', {
+            id: 'session-ended',
+          })
+        }
+        return null
+      })
     }
 
     window.addEventListener('auth:unauthorized', handleUnauthorized)
@@ -105,38 +88,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
   }, [])
 
-  // Expiry countdown → friendly warning at T-10min.
+  // Sessions end 60 minutes after sign-in. Warn at 10 minutes, then sign out
+  // here too so the page never shows data the server would refuse.
   useEffect(() => {
-    if (!user) return
+    if (!user || expiresAt === null) return
 
-    const timer = setInterval(() => {
-      const expiresAt = getExpiresAt()
-      if (expiresAt === null) return
+    const remaining = expiresAt - Date.now()
+    const warning = setTimeout(
+      () =>
+        toast.warning(`Your session ends in ${Math.max(1, Math.round((expiresAt - Date.now()) / 60_000))} minutes.`, {
+          id: 'session-expiry',
+          description: 'Unsaved edits are kept on this device.',
+          duration: 15_000,
+          action: { label: 'Sign in again', onClick: () => setUser(null) },
+        }),
+      Math.max(0, remaining - EXPIRY_WARNING_MS),
+    )
+    const end = setTimeout(
+      () => window.dispatchEvent(new CustomEvent('auth:unauthorized')),
+      Math.max(0, remaining),
+    )
 
-      const remaining = expiresAt - Date.now()
-
-      if (remaining <= 0) {
-        clearSession()
-        setUser(null)
-        toast.info('Session expired after 60 minutes. Sign in to continue.')
-        return
-      }
-
-      if (remaining <= EXPIRY_WARNING_MS && !warningShown.current) {
-        warningShown.current = true
-        toast.warning(`Session ends in ${Math.ceil(remaining / 60000)} minutes.`, {
-          description:
-            'Your work auto-saves locally. Re-enter your password when prompted to stay signed in.',
-          duration: 12000,
-        })
-      }
-    }, 30_000)
-
-    return () => clearInterval(timer)
-  }, [user])
+    return () => {
+      clearTimeout(warning)
+      clearTimeout(end)
+    }
+  }, [user, expiresAt])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, register, logout, refreshSession: login }),
+    () => ({ user, loading, login, register, logout }),
     [user, loading, login, register, logout],
   )
 

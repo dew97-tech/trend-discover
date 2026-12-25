@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PostRevisionController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\SourceController;
 use App\Http\Controllers\Api\TrendController;
+use App\Http\Middleware\EnforceSessionExpiry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -16,24 +17,25 @@ Route::get('/health', function (): JsonResponse {
     return response()->json([
         'status' => 'ok',
         'app' => config('app.name'),
-        'environment' => app()->environment(),
         'time' => now()->toIso8601String(),
     ]);
 });
+
+Route::get('/auth/registration', [AuthController::class, 'registration']);
 
 Route::prefix('auth')->middleware('throttle:auth')->group(function (): void {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
 });
 
-Route::middleware('auth:sanctum')->group(function (): void {
+Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function (): void {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/sources', [SourceController::class, 'index']);
     Route::patch('/sources/{source}', [SourceController::class, 'update']);
-    Route::post('/sources/{source}/collect-now', [SourceController::class, 'collectNow']);
+    Route::post('/sources/{source}/collect-now', [SourceController::class, 'collectNow'])->middleware('throttle:ai');
     Route::get('/jobs', [JobRunController::class, 'index']);
     Route::get('/jobs/{id}/log', [JobRunController::class, 'log']);
 
@@ -45,19 +47,19 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->info('[PipelineController] detection dispatched manually');
 
         return response()->json(['message' => 'Trend detection queued.'], 202);
-    });
+    })->middleware('throttle:ai');
 
     Route::get('/settings', [SettingController::class, 'index']);
     Route::patch('/settings', [SettingController::class, 'update']);
     Route::get('/settings/models', [SettingController::class, 'models']);
-    Route::post('/settings/models/refresh', [SettingController::class, 'refreshModels']);
+    Route::post('/settings/models/refresh', [SettingController::class, 'refreshModels'])->middleware('throttle:ai');
 
     Route::get('/taxonomy', [TrendController::class, 'taxonomy']);
     Route::get('/trends', [TrendController::class, 'index']);
     Route::get('/trends/{id}', [TrendController::class, 'show']);
-    Route::post('/trends/{id}/rescore', [TrendController::class, 'rescore']);
+    Route::post('/trends/{id}/rescore', [TrendController::class, 'rescore'])->middleware('throttle:ai');
     Route::patch('/trends/{id}/workflow-status', [TrendController::class, 'updateWorkflowStatus']);
-    Route::post('/trends/{id}/generate', [TrendController::class, 'generate']);
+    Route::post('/trends/{id}/generate', [TrendController::class, 'generate'])->middleware('throttle:ai');
     Route::delete('/trends/{id}', [TrendController::class, 'destroy']);
     Route::post('/trends/{id}/restore', [TrendController::class, 'restore']);
 
@@ -68,19 +70,19 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::patch('/posts/{id}', [PostController::class, 'update']);
     Route::delete('/posts/{id}', [PostController::class, 'destroy']);
     Route::post('/posts/{id}/status', [PostController::class, 'updateStatus']);
-    Route::post('/posts/{id}/regenerate', [PostController::class, 'regenerate']);
-    Route::post('/posts/{id}/hashtags', [PostController::class, 'generateHashtags']);
+    Route::post('/posts/{id}/regenerate', [PostController::class, 'regenerate'])->middleware('throttle:ai');
+    Route::post('/posts/{id}/hashtags', [PostController::class, 'generateHashtags'])->middleware('throttle:ai');
 
     // Visual assets for posts
     Route::get('/posts/{post}/images', [ContentImageController::class, 'index']);
-    Route::post('/posts/{post}/images/snippet', [ContentImageController::class, 'suggestSnippet']);
-    Route::post('/posts/{post}/images/prompt', [ContentImageController::class, 'generatePrompt']);
+    Route::post('/posts/{post}/images/snippet', [ContentImageController::class, 'suggestSnippet'])->middleware('throttle:ai');
+    Route::post('/posts/{post}/images/prompt', [ContentImageController::class, 'generatePrompt'])->middleware('throttle:ai');
     Route::post('/posts/{post}/images/upload', [ContentImageController::class, 'upload']);
     Route::delete('/images/{id}', [ContentImageController::class, 'destroy']);
 
     // AI revision suggestions (hook/body corrections)
     Route::get('/posts/{post}/revisions', [PostRevisionController::class, 'index']);
-    Route::post('/posts/{post}/revisions', [PostRevisionController::class, 'store']);
+    Route::post('/posts/{post}/revisions', [PostRevisionController::class, 'store'])->middleware('throttle:ai');
     Route::post('/posts/{post}/revisions/{revision}/apply', [PostRevisionController::class, 'apply']);
     Route::post('/posts/{post}/revisions/{revision}/discard', [PostRevisionController::class, 'discard']);
 });
