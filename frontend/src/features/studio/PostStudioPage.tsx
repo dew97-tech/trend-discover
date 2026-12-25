@@ -20,9 +20,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterGroup } from '@/components/shared/FilterGroup'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PostRow } from '@/components/shared/PostRow'
 import { ScorePill } from '@/components/shared/ScorePill'
@@ -38,6 +38,7 @@ import {
   type PostGroup,
 } from '../trends/api'
 import { FormatPickerDialog } from '../trends/FormatPickerDialog'
+import { POST_FILTERS } from '@/lib/post-status'
 
 const TAB_STATUS: Record<string, string> = {
   active: 'draft,review,ready',
@@ -199,14 +200,7 @@ export function PostStudioPage() {
       />
 
       <Toolbar className="justify-between">
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="published">Posted</TabsTrigger>
-            <TabsTrigger value="archived">Archived</TabsTrigger>
-            <TabsTrigger value="all">All</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <FilterGroup label="Show posts" value={tab} options={POST_FILTERS} onChange={setTab} />
 
         <div className="relative w-full sm:w-64">
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

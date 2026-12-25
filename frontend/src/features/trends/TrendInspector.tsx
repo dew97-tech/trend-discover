@@ -6,6 +6,7 @@ import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CrowdingTag } from '@/components/shared/CrowdingTag'
+import { FilterGroup } from '@/components/shared/FilterGroup'
 import { HelpTip } from '@/components/shared/HelpTip'
 import { ScorePill } from '@/components/shared/ScorePill'
 import { ArrowsClockwiseIcon, LinkIcon, SparkleIcon, XIcon } from '@/lib/icons'
@@ -148,35 +149,18 @@ export function TrendInspector({ trendId, onClose, onStatusChange, onDeleted }: 
         </p>
 
         {/* Set by hand; automation never changes it. */}
-        <div
-          role="group"
-          aria-label="Your status for this trend"
-          className="flex w-full gap-0.5 rounded-md bg-surface-muted p-0.5"
-        >
-          {TREND_WORKFLOW_STATUS_KEYS.map((key) => {
-            const meta = trendWorkflowMeta(key)
-            const active = trend.workflow_status === key
-
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                disabled={savingStatus}
-                title={meta.description}
-                onClick={() => !active && handleStatus(key)}
-                className={cn(
-                  'h-8 flex-1 rounded-sm text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                  active
-                    ? 'bg-surface text-foreground shadow-[0_1px_2px_rgb(18_33_27/0.14)] dark:bg-popover'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {meta.label}
-              </button>
-            )
-          })}
-        </div>
+        <FilterGroup
+          fill
+          label="Your status for this trend"
+          value={trend.workflow_status}
+          disabled={savingStatus}
+          options={TREND_WORKFLOW_STATUS_KEYS.map((key) => ({
+            value: key,
+            label: trendWorkflowMeta(key).label,
+            title: trendWorkflowMeta(key).description,
+          }))}
+          onChange={handleStatus}
+        />
       </header>
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">

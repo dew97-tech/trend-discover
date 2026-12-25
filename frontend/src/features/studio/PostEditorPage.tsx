@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Field } from '@/components/shared/Field'
@@ -54,6 +54,8 @@ const QUALITY_DIMENSIONS: Array<[string, string, string]> = [
   ['engagement_potential', 'Engagement', 'Would engineers comment with their own experience?'],
   ['source_confidence', 'Source confidence', 'How well the sources support every claim made.'],
 ]
+
+const SIDE_PANEL = 'min-w-0 lg:col-start-2 lg:row-start-2'
 
 type EditorTab = 'write' | 'preview' | 'quality' | 'visuals'
 
@@ -434,30 +436,29 @@ export function PostEditorPage() {
         </Button>
       </nav>
 
-      <div className="mt-5 grid grid-cols-1 items-start gap-x-8 gap-y-4 pb-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-        <Tabs
-          value={panel}
-          onValueChange={(v) => setTab(v as EditorTab)}
-          className="lg:col-start-2 lg:row-start-1"
-        >
-          <TabsList className="w-full">
-            <TabsTrigger value="write" className="lg:hidden">
-              Write
-            </TabsTrigger>
-            <TabsTrigger value="preview">Preview</TabsTrigger>
-            <TabsTrigger value="quality">
-              Quality
-              {post.quality_score !== null ? (
-                <span className="text-xs text-muted-foreground">{Math.round(post.quality_score)}</span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="visuals">Visuals</TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <Tabs
+        value={panel}
+        onValueChange={(v) => setTab(v as EditorTab)}
+        className="mt-5 grid grid-cols-1 items-start gap-x-8 gap-y-4 pb-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
+      >
+        <TabsList className="w-full lg:col-start-2 lg:row-start-1">
+          <TabsTrigger value="write" className="lg:hidden">
+            Write
+          </TabsTrigger>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
+          <TabsTrigger value="quality">
+            Quality
+            {post.quality_score !== null ? (
+              <span className="text-xs text-muted-foreground">{Math.round(post.quality_score)}</span>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="visuals">Visuals</TabsTrigger>
+        </TabsList>
 
         {/* Write */}
-        <section
-          aria-label="Write"
+        <TabsContent
+          forceMount
+          value="write"
           className={cn(
             'space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1',
             panel !== 'write' && 'max-lg:hidden',
@@ -632,13 +633,9 @@ export function PostEditorPage() {
               </div>
             </div>
           </Field>
-        </section>
+        </TabsContent>
 
-        <section
-          aria-label="Check"
-          className={cn('min-w-0 lg:col-start-2 lg:row-start-2', panel === 'write' && 'hidden')}
-        >
-          {panel === 'preview' ? (
+        <TabsContent value="preview" className={SIDE_PANEL}>
             <PostBodyPreview
               hook={hook}
               body={body}
@@ -646,9 +643,9 @@ export function PostEditorPage() {
               includeHashtags={includeHashtags}
               onIncludeHashtagsChange={setIncludeHashtags}
             />
-          ) : null}
+        </TabsContent>
 
-          {panel === 'quality' ? (
+        <TabsContent value="quality" className={SIDE_PANEL}>
             <div className="space-y-5 rounded-lg border border-border bg-card p-5">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
@@ -691,11 +688,12 @@ export function PostEditorPage() {
                 )}
               </div>
             </div>
-          ) : null}
+        </TabsContent>
 
-          {panel === 'visuals' ? <VisualPanel post={post} /> : null}
-        </section>
-      </div>
+        <TabsContent value="visuals" className={SIDE_PANEL}>
+          <VisualPanel post={post} />
+        </TabsContent>
+      </Tabs>
 
       {/* Sticky action bar */}
       <div className="sticky bottom-16 z-[var(--z-sticky)] -mx-4 flex items-center gap-2 overflow-x-auto border-t border-border bg-surface px-4 py-3 sm:-mx-8 sm:px-8 lg:bottom-0">

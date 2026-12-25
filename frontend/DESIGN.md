@@ -98,6 +98,8 @@ stroke, size and `aria-hidden`. Icon-only buttons need an `aria-label`.
 
 ## Accessibility
 
+- Tabs switch panels and must own one (`TabsContent`). For list filters and settings use
+  `FilterGroup`.
 - One `h1` per page and a skip link to `#main-content`.
 - Rows are real buttons or links, with no controls nested inside them.
 - Dialogs focus themselves on open and return focus on close. `ui/dialog.tsx` handles both.

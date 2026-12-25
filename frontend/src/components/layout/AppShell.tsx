@@ -209,7 +209,7 @@ export function AppShell() {
         <AccountMenu onSignOut={handleLogout}>
           <button
             type="button"
-            aria-label="Account and settings"
+            aria-label={`${initials}, account and settings`}
             className={cn('-mr-2 flex size-11 items-center justify-center rounded-md', RAIL_FOCUS)}
           >
             <span className="flex size-8 items-center justify-center rounded-full bg-rail-hover text-xs font-semibold">

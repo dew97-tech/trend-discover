@@ -12,15 +12,16 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card } from '@/components/ui/card'
 import { PostRow } from '@/components/shared/PostRow'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterGroup } from '@/components/shared/FilterGroup'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { CONTENT_FORMATS } from '@/lib/content-formats'
 import { deletePost, fetchPosts, updatePostStatus, type ContentPost } from '../trends/api'
+import { POST_FILTERS } from '@/lib/post-status'
 
 const TAB_FILTERS: Record<string, string> = {
   active: 'draft,review,ready',
@@ -134,14 +135,7 @@ export function LibraryPage() {
       />
 
       <Toolbar className="justify-between">
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="published">Posted</TabsTrigger>
-            <TabsTrigger value="archived">Archived</TabsTrigger>
-            <TabsTrigger value="all">All</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <FilterGroup label="Show posts" value={tab} options={POST_FILTERS} onChange={setTab} />
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <div className="relative flex-1 sm:w-64 sm:flex-none">

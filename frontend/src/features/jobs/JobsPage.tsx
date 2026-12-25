@@ -13,9 +13,9 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CodeBlock } from '@/components/shared/CodeBlock'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterGroup } from '@/components/shared/FilterGroup'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { api } from '@/lib/api'
@@ -158,15 +158,12 @@ export function JobsPage() {
       />
 
       <Toolbar>
-        <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof TABS)[number])}>
-          <TabsList>
-            {TABS.map((t) => (
-              <TabsTrigger key={t} value={t}>
-                {t === 'all' ? 'All' : JOB_STATUS[t].label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <FilterGroup
+          label="Show runs"
+          value={tab}
+          options={TABS.map((t) => ({ value: t, label: t === 'all' ? 'All' : JOB_STATUS[t].label }))}
+          onChange={setTab}
+        />
       </Toolbar>
 
       {!runs ? (
