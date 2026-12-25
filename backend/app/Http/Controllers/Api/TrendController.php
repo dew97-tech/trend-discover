@@ -11,6 +11,7 @@ use App\Jobs\GeneratePostJob;
 use App\Models\Category;
 use App\Models\SourceItem;
 use App\Models\Trend;
+use App\Support\FocusTopics;
 use App\Models\Technology;
 use Illuminate\Support\Facades\Log;
 use App\Repositories\Contracts\TrendRepositoryInterface;
@@ -210,6 +211,6 @@ class TrendController extends Controller
                 ->toArray(),
         ]);
 
-        return response()->json($payload);
+        return response()->json([...$payload, 'focus' => FocusTopics::get()]);
     }
 }

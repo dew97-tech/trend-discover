@@ -23,9 +23,10 @@ class ScoreTrendsCommand extends Command
             return self::SUCCESS;
         }
 
-        $count = Trend::query()->active()->count();
+        $count = Trend::query()->collected()->active()->count();
 
         Trend::query()
+            ->collected()
             ->active()
             ->pluck('id')
             ->each(fn (int $id) => CalculateTrendScoreJob::dispatch($id));

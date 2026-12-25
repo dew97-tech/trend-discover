@@ -178,7 +178,7 @@ class SecurityHardeningTest extends TestCase
 
     public function test_one_malformed_feed_date_does_not_abort_collection(): void
     {
-        $items = (new RssCollector)->collect($this->feedSource(
+        $items = app(RssCollector::class)->collect($this->feedSource(
             '<item><title>A</title><link>https://ok.example.test/a</link><pubDate>not a date</pubDate></item>'
             .'<item><title>B</title><link>https://ok.example.test/b</link></item>',
         ));

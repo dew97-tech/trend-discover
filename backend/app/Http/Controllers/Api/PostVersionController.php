@@ -52,7 +52,7 @@ class PostVersionController extends Controller
 
         return response()->json([
             'message' => "Version {$version->version} restored.",
-            'data' => new PostResource($post->fresh(['trend:id,title'])->loadCount('versions')),
+            'data' => new PostResource($post->fresh(['trend:id,title,origin,source_url'])->loadCount('versions')),
         ]);
     }
 }

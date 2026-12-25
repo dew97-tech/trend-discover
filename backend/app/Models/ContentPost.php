@@ -26,7 +26,7 @@ class ContentPost extends Model
     protected $fillable = [
         'trend_id', 'post_schedule_id', 'title', 'hook', 'body', 'hashtags', 'format', 'tone', 'angle',
         'status', 'quality_score', 'quality_breakdown', 'word_count',
-        'generated_at', 'published_at', 'published_channel',
+        'generated_at', 'published_at', 'published_channel', 'planned_for',
     ];
 
     protected function casts(): array
@@ -37,6 +37,7 @@ class ContentPost extends Model
             'hashtags' => 'array',
             'generated_at' => 'datetime',
             'published_at' => 'datetime',
+            'planned_for' => 'date:Y-m-d',
         ];
     }
 

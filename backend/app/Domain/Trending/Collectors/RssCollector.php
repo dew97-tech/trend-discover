@@ -2,16 +2,21 @@
 
 namespace App\Domain\Trending\Collectors;
 
+use App\Exceptions\UnreadablePage;
 use App\Models\Source;
+use App\Services\Web\FeedReader;
+use App\Services\Web\SafeHttp;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 use SimpleXMLElement;
 
 final class RssCollector implements CollectorInterface
 {
+    public function __construct(private readonly SafeHttp $http) {}
+
     public function collect(Source $source): Collection
     {
         $feeds = $source->config['feeds'] ?? [];
@@ -21,48 +26,58 @@ final class RssCollector implements CollectorInterface
             return collect();
         }
 
-        return collect($feeds)
-            ->flatMap(function (array $feed) use ($itemsPerFeed) {
+        $problems = [];
+
+        $items = collect($feeds)
+            ->flatMap(function (array $feed) use ($itemsPerFeed, &$problems) {
                 try {
-                    $entries = $this->fetchFeed($feed['url']);
-                } catch (ConnectionException $e) {
-                    // One dead feed must not kill the whole collection run.
-                    report($e);
+                    return $this->fetchFeed($feed['url'])
+                        ->take($itemsPerFeed)
+                        ->map(fn (SimpleXMLElement $entry) => $this->toRawItem($feed['name'], $entry));
+                } catch (UnreadablePage $e) {
+                    // One dead feed must not stop the others.
+                    $problems[$feed['url']] = $e->getMessage();
 
                     return collect();
                 }
-
-                return $entries
-                    ->take($itemsPerFeed)
-                    ->map(fn (SimpleXMLElement $entry) => $this->toRawItem($feed['name'], $entry));
             });
+
+        Cache::forever(self::problemsKey($source), $problems);
+
+        if (count($problems) === count($feeds)) {
+            throw new ConnectionException('None of the feeds could be read. First problem: '.reset($problems));
+        }
+
+        return $items;
+    }
+
+    /** @return array<string, string> feed address to what went wrong last time */
+    public static function problems(Source $source): array
+    {
+        return Cache::get(self::problemsKey($source), []);
+    }
+
+    private static function problemsKey(Source $source): string
+    {
+        return "feed-problems:{$source->id}";
     }
 
     /**
      * @return Collection<int, SimpleXMLElement>
+     *
+     * @throws UnreadablePage
      */
     public function fetchFeed(string $url): Collection
     {
-        $response = Http::timeout(15)
-            ->withUserAgent('trend-discover/1.0')
-            ->retry(1, 500, throw: false)
-            ->get($url);
+        $xml = FeedReader::parse($this->http->get($url)['response']->body());
 
-        if ($response->failed()) {
-            throw new ConnectionException("RSS feed failed: {$response->status()} for {$url}");
+        if ($xml === null) {
+            throw new UnreadablePage('That address no longer returns a feed.');
         }
-
-        $xml = simplexml_load_string((string) $response->body());
-
-        if ($xml === false) {
-            throw new ConnectionException("RSS returned invalid XML: {$url}");
-        }
-
-        $items = $xml->channel->item ?: $xml->entry;
 
         // Field values are read directly from the nodes by toRawItem():
         // json_encode() turns CDATA content into empty arrays and loses data.
-        return collect($items !== null ? iterator_to_array($items, false) : []);
+        return collect(FeedReader::entries($xml));
     }
 
     private function toRawItem(string $feedName, SimpleXMLElement $entry): RawItem

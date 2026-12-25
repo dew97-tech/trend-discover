@@ -5,12 +5,14 @@ namespace App\Jobs;
 use App\Enums\PostStatus;
 use App\Models\ContentPost;
 use App\Models\JobRun;
+use App\Models\Notice;
 use App\Models\PostSchedule;
 use App\Models\Trend;
 use App\Repositories\Contracts\JobRunRepositoryInterface;
 use App\Services\AI\PostGenerationService;
 use App\Services\AI\PostSpec;
 use App\Services\AI\QualityGateService;
+use App\Services\Notifications\Notifier;
 use App\Services\Scheduling\ScheduledPostFinisher;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -95,6 +97,15 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
                 'hook' => (string) str((string) $post->hook)->limit(80),
             ]);
 
+            // Asking again for a post that is already out must not reopen it.
+            if ($cached && in_array($post->status, [PostStatus::Published, PostStatus::Archived], true)) {
+                $trend->forceFill(['status' => 'researched'])->save();
+                $log->info('this exact post already exists — left as it is', ['post_id' => $post->id]);
+                $runs->finish($run, JobRun::STATUS_SUCCESS, meta: ['post_id' => $post->id, 'skipped' => 'already exists']);
+
+                return;
+            }
+
             // Research used for the post is reused as the judge's ground truth.
             ['research' => $research] = app(\App\Services\AI\ResearchService::class)->getOrGenerate($trend);
 
@@ -124,6 +135,8 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
                 'rule_violations' => $verdict['breakdown']['rule_violations'] ?? 0,
                 'issues' => count($verdict['issues']),
             ]);
+
+            Notifier::send(Notice::POST_READY, 'Your post is ready', $post->hook ?: $post->title, "/studio/{$post->id}");
 
             $runs->finish($run, JobRun::STATUS_SUCCESS, meta: [
                 'post_id' => $post->id,
@@ -157,6 +170,6 @@ class GeneratePostJob implements ShouldBeUnique, ShouldQueue
 
     private function reportToSchedule(string $error): void
     {
-        $this->schedule()?->forceFill(['last_error' => $error])->save();
+        $this->schedule()?->recordFailure($error);
     }
 }

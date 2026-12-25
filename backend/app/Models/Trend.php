@@ -17,10 +17,16 @@ class Trend extends Model
 
     /** Mirror the DB defaults so fresh models are consistent before refresh. */
     protected $attributes = [
+        'origin' => self::ORIGIN_COLLECTED,
         'workflow_status' => 'draft',
     ];
 
+    public const ORIGIN_COLLECTED = 'collected';
+
+    public const ORIGIN_MANUAL = 'manual';
+
     protected $fillable = [
+        'origin', 'source_url',
         'category_id', 'title', 'summary', 'status', 'workflow_status',
         'trend_score', 'novelty_score', 'freshness_score', 'momentum_score',
         'relevance_score', 'usefulness_score', 'focus_score', 'saturation_score',
@@ -70,6 +76,15 @@ class Trend extends Model
     public function scopeRanked(Builder $query): Builder
     {
         return $query->orderByDesc('trend_score');
+    }
+
+    /**
+     * Topics found in the news. The author's own ideas are left out of lists,
+     * scoring, clustering and clean-up, which all assume collected stories.
+     */
+    public function scopeCollected(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('origin'), self::ORIGIN_COLLECTED);
     }
 
     public function scopeActive(Builder $query): Builder

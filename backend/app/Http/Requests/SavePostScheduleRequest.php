@@ -41,6 +41,7 @@ class SavePostScheduleRequest extends FormRequest
             }],
             'posts_per_run' => ['sometimes', 'integer', 'between:1,5'],
             'refresh_first' => ['sometimes', 'boolean'],
+            'plan_posts' => ['sometimes', 'boolean'],
             'category_id' => ['sometimes', 'nullable', 'integer', 'exists:categories,id'],
             'technology_id' => ['sometimes', 'nullable', 'integer', 'exists:technologies,id'],
             'format' => ['sometimes', 'nullable', 'string', Rule::enum(ContentFormat::class)],

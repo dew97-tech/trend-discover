@@ -16,7 +16,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     public function filterPaginated(array $filters, int $perPage = 20): CursorPaginator
     {
         return ContentPost::query()
-            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
+            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url'])])
             ->with(['images' => fn ($q) => $q->select(['id', 'content_post_id', 'type', 'status', 'file_path'])])
             ->withCount('versions')
             ->when($filters['status'] ?? null, function ($q, $status) {
@@ -127,7 +127,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     public function recent(int $limit = 4): \Illuminate\Support\Collection
     {
         return ContentPost::query()
-            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
+            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url'])])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->limit($limit)
@@ -141,7 +141,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     public function latestForToday(): ?ContentPost
     {
         return ContentPost::query()
-            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
+            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url'])])
             // A rolling day, not a calendar one: midnight UTC falls in the
             // middle of the working day for many people.
             ->where('generated_at', '>=', now()->subDay())

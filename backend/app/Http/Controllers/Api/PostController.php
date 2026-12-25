@@ -53,6 +53,7 @@ class PostController extends Controller
                 'trend' => [
                     'id' => $trend->id,
                     'title' => $trend->title,
+                    'origin' => $trend->origin,
                     'category' => $trend->category?->only(['id', 'name', 'slug']),
                     'trend_score' => (float) $trend->trend_score,
                     'focus_score' => (float) $trend->focus_score,
@@ -73,7 +74,7 @@ class PostController extends Controller
     {
         $post = ContentPost::query()
             ->with([
-                'trend' => fn ($q) => $q->withTrashed()->select(['id', 'title']),
+                'trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url']),
                 'versions:id,content_post_id,version,created_by,created_at',
             ])
             ->withCount('versions')
@@ -106,7 +107,7 @@ class PostController extends Controller
 
         $this->posts->saveNewVersion($post->fresh(), 'user');
 
-        return new PostResource($post->fresh(['trend:id,title'])->loadCount('versions'));
+        return new PostResource($post->fresh(['trend:id,title,origin,source_url'])->loadCount('versions'));
     }
 
     /**
@@ -144,7 +145,42 @@ class PostController extends Controller
             'message' => $status === \App\Enums\PostStatus::Published
                 ? 'Marked as posted.'
                 : "Post moved to {$status->label()}.",
-            'data' => new PostResource($post->fresh(['trend:id,title'])->loadCount('versions')),
+            'data' => new PostResource($post->fresh(['trend:id,title,origin,source_url'])->loadCount('versions')),
+        ]);
+    }
+
+    /** Changes the status of several posts, or deletes them. */
+    public function bulk(Request $request, ContentPostService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+            'action' => ['required', 'in:status,delete'],
+            'status' => ['required_if:action,status', 'string', 'in:draft,review,ready,published,archived'],
+        ]);
+
+        $posts = ContentPost::query()->whereKey($validated['ids'])->get();
+
+        // Already gone or already there is not an error when acting on many.
+        if ($validated['action'] === 'delete') {
+            $posts->each(fn (ContentPost $post) => $service->delete($post));
+            $done = $posts->count();
+        } else {
+            $status = \App\Enums\PostStatus::from($validated['status']);
+            $done = $posts
+                ->reject(fn (ContentPost $post) => $post->status === $status)
+                ->each(fn (ContentPost $post) => $service->changeStatus($post, $status))
+                ->count();
+        }
+
+        return response()->json([
+            'changed' => $done,
+            'message' => ($done === 1 ? '1 post ' : "{$done} posts ").match (true) {
+                $validated['action'] === 'delete' => 'deleted.',
+                $validated['status'] === 'published' => 'marked as posted.',
+                $validated['status'] === 'archived' => 'archived.',
+                default => 'moved to '.$status->label().'.',
+            },
         ]);
     }
 

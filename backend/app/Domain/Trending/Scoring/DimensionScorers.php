@@ -2,6 +2,7 @@
 
 namespace App\Domain\Trending\Scoring;
 
+use App\Support\FocusTopics;
 use App\Models\Trend;
 
 /**
@@ -54,7 +55,7 @@ final class DimensionScorers
      */
     public static function focus(Trend $trend): float
     {
-        $technologySlugs = config('trending.focus.technology_slugs', []);
+        $technologySlugs = FocusTopics::technologies();
 
         if ($technologySlugs !== [] && $trend->technologies()
             ->whereIn('technologies.slug', $technologySlugs)
@@ -62,7 +63,7 @@ final class DimensionScorers
             return 100.0;
         }
 
-        $categorySlugs = config('trending.focus.category_slugs', []);
+        $categorySlugs = FocusTopics::categories();
 
         if ($categorySlugs !== [] && $trend->category()
             ->whereIn('categories.slug', $categorySlugs)

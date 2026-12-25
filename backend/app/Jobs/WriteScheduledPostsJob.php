@@ -82,7 +82,8 @@ class WriteScheduledPostsJob implements ShouldQueue
                 'posts_queued' => $topics->count(),
             ]);
         } catch (Throwable $e) {
-            $this->stop($schedule, $run, $runs, $e->getMessage());
+            // failed() tells the author; this closes the run.
+            $runs->finish($run, JobRun::STATUS_FAILED, error: $e->getMessage(), meta: ['schedule' => $schedule->name]);
 
             throw $e;
         }
@@ -90,14 +91,12 @@ class WriteScheduledPostsJob implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
-        PostSchedule::query()->whereKey($this->scheduleId)->update([
-            'last_error' => $e?->getMessage() ?? 'The run failed.',
-        ]);
+        PostSchedule::query()->find($this->scheduleId)?->recordFailure($e?->getMessage() ?? 'The run failed.');
     }
 
     private function stop(PostSchedule $schedule, JobRun $run, JobRunRepositoryInterface $runs, string $reason): void
     {
-        $schedule->forceFill(['last_error' => $reason])->save();
+        $schedule->recordFailure($reason);
         $runs->finish($run, JobRun::STATUS_FAILED, error: $reason, meta: ['schedule' => $schedule->name]);
     }
 }

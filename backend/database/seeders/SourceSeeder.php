@@ -103,7 +103,8 @@ class SourceSeeder extends Seeder
         ];
 
         foreach ($sources as $source) {
-            Source::updateOrCreate(
+            // Never overwrite: feeds and switches are edited in Settings.
+            Source::firstOrCreate(
                 ['name' => $source['name']],
                 [...$source, 'is_enabled' => true],
             );

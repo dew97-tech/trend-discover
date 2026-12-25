@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Domain\Trending\Collectors\RssCollector;
+use App\Enums\SourceType;
 use App\Models\Source;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,8 +20,25 @@ class SourceResource extends JsonResource
             'last_collected_at' => $this->last_collected_at?->toIso8601String(),
             'consecutive_failures' => $this->consecutive_failures,
             'items_count' => $this->whenCounted('items'),
+            'feeds' => $this->feeds(),
             'config_summary' => $this->configSummary(),
         ];
+    }
+
+    /** @return list<array{name: string, url: string, problem: ?string}>|null null when the source has no feeds to manage */
+    private function feeds(): ?array
+    {
+        if ($this->type !== SourceType::Rss) {
+            return null;
+        }
+
+        $problems = RssCollector::problems($this->resource);
+
+        return array_map(fn (array $feed) => [
+            'name' => $feed['name'],
+            'url' => $feed['url'],
+            'problem' => $problems[$feed['url']] ?? null,
+        ], $this->resource->config['feeds'] ?? []);
     }
 
     private function configSummary(): array
