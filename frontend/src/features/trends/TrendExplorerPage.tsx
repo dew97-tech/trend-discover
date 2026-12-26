@@ -44,7 +44,7 @@ const FOCUS_CHIPS = [
   { slug: 'laravel', label: 'Laravel' },
   { slug: 'mysql', label: 'MySQL' },
   { slug: 'react', label: 'React' },
-  { slug: 'next-js', label: 'Next.js' },
+  { slug: 'nextjs', label: 'Next.js' },
   { slug: 'php', label: 'PHP' },
   { slug: 'typescript', label: 'TypeScript' },
 ]
@@ -146,6 +146,12 @@ export function TrendExplorerPage() {
     load()
   }, [load])
 
+  // The undo button outlives the render it was made in.
+  const loadRef = useRef(load)
+  useEffect(() => {
+    loadRef.current = load
+  }, [load])
+
   function loadMore() {
     if (!nextCursor) return
     const id = request.current
@@ -191,6 +197,10 @@ export function TrendExplorerPage() {
       onDeleted={(id) => {
         setSelectedId(null)
         setTrends((prev) => prev.filter((t) => t.id !== id))
+      }}
+      onRestored={(id) => {
+        loadRef.current()
+        setSelectedId(id)
       }}
     />
   ) : null

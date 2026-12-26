@@ -47,6 +47,7 @@ const NEW_SCHEDULE: ScheduleInput = {
   timezone: LOCAL_ZONE,
   posts_per_run: 1,
   refresh_first: true,
+  plan_posts: true,
   category_id: null,
   technology_id: null,
   format: null,
@@ -78,6 +79,7 @@ function toInput(schedule: PostSchedule): ScheduleInput {
     timezone: schedule.timezone,
     posts_per_run: schedule.posts_per_run,
     refresh_first: schedule.refresh_first,
+    plan_posts: schedule.plan_posts,
     category_id: schedule.category?.id ?? null,
     technology_id: schedule.technology?.id ?? null,
     format: schedule.format,
@@ -346,6 +348,20 @@ function ScheduleEditor({ id }: { id: number | null }) {
                 <span className="font-medium">Get the latest trends first</span>
                 <span className="block text-muted-foreground">
                   Checks every source again before choosing a topic. The post takes a few minutes longer.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-3 text-sm">
+              <Switch
+                className="mt-0.5"
+                checked={form.plan_posts}
+                onCheckedChange={(plan_posts) => change({ plan_posts })}
+              />
+              <span>
+                <span className="font-medium">Give each post a day in the calendar</span>
+                <span className="block text-muted-foreground">
+                  Uses the next free day, so several posts do not land on the same one.
                 </span>
               </span>
             </label>

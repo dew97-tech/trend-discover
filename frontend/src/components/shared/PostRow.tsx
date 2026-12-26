@@ -12,6 +12,7 @@ import type { ContentPost } from '@/features/trends/api'
 import { contentFormatLabel } from '@/lib/content-formats'
 import { CheckCircleIcon, DotsThreeIcon, TrashIcon } from '@/lib/icons'
 import { postStatusActions } from '@/lib/post-status'
+import { cn } from '@/lib/utils'
 
 interface Props {
   post: ContentPost
@@ -19,16 +20,40 @@ interface Props {
   showTrend?: boolean
   onStatusChange: (post: ContentPost, status: string) => void
   onDelete: (post: ContentPost) => void
+  /** Shows a checkbox. `range` is true when Shift was held. */
+  selected?: boolean
+  onSelect?: (post: ContentPost, range: boolean) => void
 }
 
 /** One post in a list. The text opens it; the menu holds everything else. */
-export function PostRow({ post, showTrend = false, onStatusChange, onDelete }: Props) {
+export function PostRow({ post, showTrend = false, onStatusChange, onDelete, selected = false, onSelect }: Props) {
   const navigate = useNavigate()
   const waiting = post.status === 'ready' || post.status === 'review'
   const edited = post.published_at ?? post.updated_at ?? post.generated_at
 
+  const origin = post.trend?.origin === 'manual' ? 'From your idea' : `From ${post.trend?.title}`
+  const title = (post.hook || post.title || 'Untitled post').trim()
+
   return (
-    <div className="flex items-center gap-3 pr-3 transition-colors duration-150 hover:bg-surface-muted">
+    <div
+      className={cn(
+        'flex items-center gap-3 pr-3 transition-colors duration-150 hover:bg-surface-muted',
+        selected && 'bg-signal-soft hover:bg-signal-soft',
+      )}
+    >
+      {onSelect ? (
+        <label className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center">
+          <input
+            type="checkbox"
+            aria-label={`Select ${title}`}
+            checked={selected}
+            // A click event carries the Shift key; a change event does not.
+            onClick={(event) => onSelect(post, event.shiftKey)}
+            onChange={() => undefined}
+            className="size-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+          />
+        </label>
+      ) : null}
       <button
         type="button"
         onClick={() => navigate(`/studio/${post.id}`)}
@@ -36,12 +61,12 @@ export function PostRow({ post, showTrend = false, onStatusChange, onDelete }: P
       >
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm leading-snug font-medium sm:line-clamp-1">
-            {(post.hook || post.title || 'Untitled post').trim()}
+            {title}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {contentFormatLabel(post.format)}, {post.tone}
             {post.angle ? `, ${post.angle}` : ''}
-            {showTrend && post.trend ? `. From ${post.trend.title}` : ''}
+            {showTrend && post.trend ? `. ${origin}` : ''}
           </span>
         </span>
         {edited ? (

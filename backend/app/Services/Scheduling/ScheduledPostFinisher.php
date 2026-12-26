@@ -17,7 +17,10 @@ use Illuminate\Support\Facades\Storage;
  */
 final class ScheduledPostFinisher
 {
-    public function __construct(private readonly PostExporter $exporter) {}
+    public function __construct(
+        private readonly PostExporter $exporter,
+        private readonly DayPlanner $planner,
+    ) {}
 
     public function finish(ContentPost $post, PostSchedule $schedule): void
     {
@@ -37,6 +40,10 @@ final class ScheduledPostFinisher
 
             $this->attachNextImage($post, $schedule);
         });
+
+        if ($schedule->plan_posts) {
+            $this->planner->planNextFreeDay($post, $schedule->timezone);
+        }
 
         $this->exporter->export($post);
     }

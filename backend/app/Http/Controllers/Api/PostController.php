@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PostStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PostFilterRequest;
 use App\Http\Requests\UpdatePostRequest;
@@ -16,6 +17,8 @@ use App\Support\Hashtags;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 
 class PostController extends Controller
 {
@@ -53,6 +56,7 @@ class PostController extends Controller
                 'trend' => [
                     'id' => $trend->id,
                     'title' => $trend->title,
+                    'origin' => $trend->origin,
                     'category' => $trend->category?->only(['id', 'name', 'slug']),
                     'trend_score' => (float) $trend->trend_score,
                     'focus_score' => (float) $trend->focus_score,
@@ -73,7 +77,7 @@ class PostController extends Controller
     {
         $post = ContentPost::query()
             ->with([
-                'trend' => fn ($q) => $q->withTrashed()->select(['id', 'title']),
+                'trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url']),
                 'versions:id,content_post_id,version,created_by,created_at',
             ])
             ->withCount('versions')
@@ -106,7 +110,7 @@ class PostController extends Controller
 
         $this->posts->saveNewVersion($post->fresh(), 'user');
 
-        return new PostResource($post->fresh(['trend:id,title'])->loadCount('versions'));
+        return new PostResource($post->fresh(['trend:id,title,origin,source_url'])->loadCount('versions'));
     }
 
     /**
@@ -136,7 +140,7 @@ class PostController extends Controller
         $post = ContentPost::query()->find($id);
         abort_unless($post !== null, 404);
 
-        $status = \App\Enums\PostStatus::from($validated['status']);
+        $status = PostStatus::from($validated['status']);
 
         $post = $service->changeStatus($post, $status, $validated['channel'] ?? null);
 
@@ -144,8 +148,74 @@ class PostController extends Controller
             'message' => $status === \App\Enums\PostStatus::Published
                 ? 'Marked as posted.'
                 : "Post moved to {$status->label()}.",
-            'data' => new PostResource($post->fresh(['trend:id,title'])->loadCount('versions')),
+            'data' => new PostResource($post->fresh(['trend:id,title,origin,source_url'])->loadCount('versions')),
         ]);
+    }
+
+    /** Changes the status of several posts, or deletes them. */
+    public function bulk(Request $request, ContentPostService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+            'action' => ['required', 'in:status,delete'],
+            'status' => ['required_if:action,status', 'string', 'in:draft,review,ready,published,archived'],
+        ]);
+
+        $posts = ContentPost::query()->whereKey($validated['ids'])->get();
+
+        // Already gone or already there is not an error when acting on many.
+        if ($validated['action'] === 'delete') {
+            $posts->each(fn (ContentPost $post) => $service->delete($post));
+            $done = $posts->count();
+            $undo = [];
+        } else {
+            $status = \App\Enums\PostStatus::from($validated['status']);
+            $posts = $posts->reject(fn (ContentPost $post) => $post->status === $status);
+            // Leaving "posted" clears the date, so undo needs to know it.
+            $undo = $posts->map(fn (ContentPost $post) => [
+                'id' => $post->id,
+                'status' => $post->status->value,
+                'published_at' => $post->published_at?->toIso8601String(),
+            ])->values()->all();
+            $done = $posts
+                ->each(fn (ContentPost $post) => $service->changeStatus($post, $status))
+                ->count();
+        }
+
+        return response()->json([
+            'changed' => $done,
+            'undo' => $undo,
+            'message' => ($done === 1 ? '1 post ' : "{$done} posts ").match (true) {
+                $validated['action'] === 'delete' => 'deleted.',
+                $validated['status'] === 'published' => 'marked as posted.',
+                $validated['status'] === 'archived' => 'archived.',
+                default => 'moved to '.$status->label().'.',
+            },
+        ]);
+    }
+
+    /** Puts posts back as they were, from the `undo` list that bulk() returned. */
+    public function undoBulk(Request $request, ContentPostService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'posts' => ['required', 'array', 'min:1', 'max:100'],
+            'posts.*.id' => ['required', 'integer', 'distinct'],
+            'posts.*.status' => ['required', Rule::enum(PostStatus::class)],
+            'posts.*.published_at' => ['nullable', 'date', 'before_or_equal:now'],
+        ]);
+
+        $before = collect($validated['posts'])->keyBy('id');
+
+        ContentPost::query()->whereKey($before->keys())->get()->each(function (ContentPost $post) use ($before, $service): void {
+            $service->changeStatus($post, PostStatus::from($before[$post->id]['status']));
+
+            if ($post->status === PostStatus::Published && ($at = $before[$post->id]['published_at'] ?? null)) {
+                $post->forceFill(['published_at' => Carbon::parse($at)->utc()])->save();
+            }
+        });
+
+        return response()->json(['message' => 'Undone.']);
     }
 
     /**

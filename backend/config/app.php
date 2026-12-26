@@ -52,6 +52,9 @@ return [
     |
     */
 
+    // Where people open the app. Used for links in notifications.
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+
     'url' => env('APP_URL', 'http://localhost'),
 
     /*

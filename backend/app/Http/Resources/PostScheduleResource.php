@@ -20,6 +20,7 @@ class PostScheduleResource extends JsonResource
             'timezone' => $this->timezone,
             'posts_per_run' => $this->posts_per_run,
             'refresh_first' => $this->refresh_first,
+            'plan_posts' => $this->plan_posts,
             'category' => $this->category?->only(['id', 'name']),
             'technology' => $this->technology?->only(['id', 'name']),
             'format' => $this->format,

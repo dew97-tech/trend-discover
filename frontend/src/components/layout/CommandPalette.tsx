@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BooksIcon,
+  CalendarIcon,
   CrosshairIcon,
   GearSixIcon,
   MoonIcon,
@@ -16,6 +17,7 @@ import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { fetchPosts, fetchTrends } from '@/features/trends/api'
 import { cn } from '@/lib/utils'
 
 interface Command {
@@ -38,6 +40,8 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   const { logout } = useAuth()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
+  const [found, setFound] = useState<Command[]>([])
+  const [searching, setSearching] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
 
   const commands = useMemo<Command[]>(
@@ -74,12 +78,28 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         run: () => navigate('/library'),
       },
       {
+        id: 'calendar',
+        label: 'Calendar',
+        group: 'Go to',
+        icon: CalendarIcon,
+        keywords: 'plan day week month',
+        run: () => navigate('/calendar'),
+      },
+      {
         id: 'jobs',
         label: 'Automation',
         group: 'Go to',
         icon: PulseIcon,
         keywords: 'pipeline runs logs',
         run: () => navigate('/jobs'),
+      },
+      {
+        id: 'new-idea',
+        label: 'Write from your idea',
+        group: 'Create',
+        icon: NotePencilIcon,
+        keywords: 'link article url new post',
+        run: () => navigate('/studio?new=idea'),
       },
       {
         id: 'new-schedule',
@@ -94,7 +114,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         label: 'Settings',
         group: 'Go to',
         icon: GearSixIcon,
-        keywords: 'models sources configuration',
+        keywords: 'models sources feeds topics theme colours notifications configuration',
         run: () => navigate('/settings'),
       },
       {
@@ -127,15 +147,60 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     [navigate, setTheme, logout],
   )
 
+  // Posts and trends that match, looked up while typing.
+  useEffect(() => {
+    const needle = query.trim()
+    setFound([])
+    if (!open || needle.length < 2) return
+
+    let current = true
+    const timer = setTimeout(() => {
+      setSearching(true)
+      Promise.all([
+        fetchPosts({ search: needle, per_page: '5' }).then(({ data }) => data),
+        fetchTrends({ search: needle }, null, 5).then(({ data }) => data),
+      ])
+        .then(([posts, trends]) => {
+          if (!current) return
+          setFound([
+            ...posts.map((post) => ({
+              id: `post-${post.id}`,
+              label: post.hook || post.title || 'Untitled post',
+              group: 'Post',
+              icon: NotePencilIcon,
+              run: () => navigate(`/studio/${post.id}`),
+            })),
+            ...trends.map((trend) => ({
+              id: `trend-${trend.id}`,
+              label: trend.title,
+              group: 'Trend',
+              icon: CrosshairIcon,
+              run: () => navigate(`/trends?trend=${trend.id}`),
+            })),
+          ])
+        })
+        .catch(() => null)
+        .finally(() => current && setSearching(false))
+    }, 200)
+
+    return () => {
+      current = false
+      clearTimeout(timer)
+      setSearching(false)
+    }
+  }, [open, query, navigate])
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
     if (!needle) return commands
-    return commands.filter((command) =>
-      `${command.label} ${command.group} ${command.keywords ?? ''}`
-        .toLowerCase()
-        .includes(needle),
-    )
-  }, [commands, query])
+
+    return [
+      ...commands.filter((command) =>
+        `${command.label} ${command.group} ${command.keywords ?? ''}`.toLowerCase().includes(needle),
+      ),
+      ...found,
+    ]
+  }, [commands, query, found])
 
   useEffect(() => {
     listRef.current
@@ -143,13 +208,12 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       ?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex])
 
-  function handleOpenChange(next: boolean) {
-    if (next) {
-      setQuery('')
-      setActiveIndex(0)
-    }
-    onOpenChange(next)
-  }
+  // Start fresh each time, however it was opened (the shortcut sets `open` directly).
+  useEffect(() => {
+    if (!open) return
+    setQuery('')
+    setActiveIndex(0)
+  }, [open])
 
   function handleQueryChange(value: string) {
     setQuery(value)
@@ -185,7 +249,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   const activeId = filtered[activeIndex] ? `command-${filtered[activeIndex].id}` : undefined
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
@@ -199,11 +263,11 @@ export function CommandPalette({ open, onOpenChange }: Props) {
             aria-expanded
             aria-controls="command-list"
             aria-activedescendant={activeId}
-            aria-label="Search commands"
+            aria-label="Search posts, trends and pages"
             value={query}
             onChange={(event) => handleQueryChange(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type a command or page name…"
+            placeholder="Search posts, trends and pages"
             spellCheck={false}
             className="h-11 w-full bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
           />
@@ -217,7 +281,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         >
           {filtered.length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-              No commands match “{query.trim()}”.
+              {searching ? 'Searching…' : `Nothing matches “${query.trim()}”.`}
             </p>
           ) : (
             filtered.map((command, index) => {
@@ -250,7 +314,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         </div>
         <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-xs text-muted-foreground max-sm:hidden">
           <span>↑↓ move</span>
-          <span>↵ run</span>
+          <span>↵ open</span>
           <span>esc close</span>
         </div>
       </DialogContent>

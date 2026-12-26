@@ -57,8 +57,17 @@ Aggregates, server-cached 60s:
 ### `GET /sources` 🔒
 ```json
 [{ "id":1, "name":"hacker-news", "type":"hn", "is_enabled":true,
-   "last_collected_at":"…", "consecutive_failures":0, "items_count":100 }]
+   "last_collected_at":"…", "consecutive_failures":0, "items_count":100,
+   "feeds": null }]
 ```
+`feeds` is `[{name, url, problem}]` for blogs and YouTube, where `problem` says why a feed could not be
+read last time.
+
+### `POST /feeds` 🔒 → **201** — `{ url, name? }`
+Takes a feed, a site or a YouTube channel address, finds the feed, follows it and fetches it. **422** with
+`errors.url` when there is no feed, it is already followed, or the address is on a private network.
+
+### `DELETE /sources/{source}/feeds` 🔒 — `{ url }`, stops following. Stories already collected stay.
 
 ### `POST /sources/{id}/collect-now` 🔒 → **202** queues an immediate run
 
@@ -82,13 +91,13 @@ Composable filters (all optional):
 
 | Param | Type | Notes |
 |---|---|---|
-| `search` | string | FULLTEXT(title, summary) |
+| `search` | string | Every word must appear in the title or summary, in any order and as part of a word |
 | `category_id` | int | |
 | `technology_id` | int | |
 | `status` | discovered\|researching\|researched\|archived | |
 | `min_trend_score`, `min_novelty_score` | 0–100 | |
 | `max_saturation` | 0–100 | |
-| `focus` | boolean | only trends matching focus topics (Laravel/PHP/TS/React/Next.js/databases) |
+| `focus` | boolean | only trends matching the focus topics chosen in Settings |
 | `from` | date | first_seen_at ≥ from |
 | `per_page` | 5–50 (default 25) | cursor pagination |
 | `cursor` | opaque string | from previous response |
@@ -128,13 +137,41 @@ Extends the list shape with:
 - `post_statuses[]` — content posts generated for this trend
 
 ### `POST /trends/{id}/rescore` 🔒 → **202** queues immediate re-score
+### `POST /trends/{id}/generate` 🔒 → **202** — `{ format, tone?, angle? }`
+Writes another post, also when that style was used before. **422** when the trend has the most posts allowed
+(`limits.max_generations_per_trend`), **409** when the same request is already queued.
+
+## Ideas
+
+### `POST /ideas` 🔒 → **202** `{ message, trend_id }`
+Writes from the author's own words, an article, or both.
+
+| Field | Notes |
+|---|---|
+| `text` | 20 to 6000 characters. Required without `url` |
+| `url` | An article to read. Problems come back as `errors.url` |
+| `format`, `tone` | Optional. `format: null` matches the topic |
+
+The idea is stored as a trend with `origin: "manual"`. It never appears in trend lists, scoring or clean-up.
+`GET /trends/{id}` returns it with `idea` and `source_url`.
 
 ## Taxonomy
 
 ### `GET /taxonomy` 🔒 (cached 24h)
-Categories + active technologies for building filter dropdowns.
+Categories, active technologies and `focus`: `{ technology_slugs[], category_slugs[] }`.
+
+### `POST /technologies` 🔒 → **201** — `{ name, aliases? }` · `DELETE /technologies/{id}` 🔒
+Changes what stories are matched against, then matches existing trends again.
 
 ---
+
+## System status
+
+### `GET /system/status` 🔒
+```json
+{ "scheduler": {"running": true, "last_seen_at": "…"},
+  "worker": {"running": false, "last_seen_at": null}, "waiting_jobs": 3 }
+```
 
 ## Post schedules
 
@@ -155,6 +192,7 @@ Categories + active technologies for building filter dropdowns.
 | `name`, `days`, `run_at`, `timezone` | Required on create. `days` are ISO weekdays (1 = Monday), `run_at` is `HH:MM` in `timezone` |
 | `posts_per_run` | 1 to 5 |
 | `refresh_first` | Fetch every source not checked in the last 30 minutes before choosing topics |
+| `plan_posts` | Give each post the next free day in the calendar |
 | `category_id`, `technology_id` | Optional topic limits |
 | `format`, `tone`, `angle` | `format: null` matches the topic |
 | `hashtags` | Always added, before the AI's own |
@@ -166,13 +204,33 @@ Deleting a schedule removes its images and keeps the posts it wrote.
 ### `POST /schedules/{id}/images` 🔒 — multipart `image` (max 4MB, 30 per schedule)
 ### `DELETE /schedules/{id}/images/{image}` 🔒
 
+## Calendar
+
+### `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` 🔒 — at most 62 days
+`{ planned[], posted[], unplanned[] }`. `unplanned` holds ready and in-review posts without a day.
+
+### `PATCH /posts/{post}/plan` 🔒 — `{ planned_for: "YYYY-MM-DD" | null }`
+
+## Notifications
+
+### `GET /notifications` 🔒 — `{ unread, data[] }`, newest 20 · `POST /notifications/read` 🔒 — `{ up_to: id }`
+### `GET /notifications/settings` 🔒 · `PATCH /notifications/settings` 🔒
+`post_ready`, `writing_failed`, `email_enabled`, `email`, `telegram_enabled`. Read-only: `email_ready` (false while
+mail only goes to the log) and `telegram_bot`.
+### `POST /notifications/telegram` 🔒 — `{ token }`, checks the token and finds the chat · `DELETE` disconnects
+### `POST /notifications/test` 🔒 — `{ channel: "email" | "telegram" }`
+
 ## Settings & AI models
+
+`GET` and `PATCH /settings` include `writing_profile`: `{ about, samples, avoid }` (500, 9000 and 500
+characters). It is added to the prompts that write and revise posts.
 
 ### `GET /settings` 🔒
 Weights, limits, active model, `auto_discover`, `auto_models`, `models_refreshed_at`.
 
 ### `PATCH /settings` 🔒
-Accepts `weights`, `limits`, `model` (allowlist ∪ auto-discovered ids), `auto_discover` (boolean).
+Accepts `weights`, `limits`, `model` (allowlist ∪ auto-discovered ids), `auto_discover` (boolean),
+`writing_profile` and `focus`. Changing `focus` scores every trend again.
 
 ### `GET /settings/models` 🔒
 Merged catalogue with live status:
@@ -227,6 +285,9 @@ Posts grouped under their trend — powers the Studio. Query: `status`, `format`
 ### `GET /posts/{id}` 🔒 — full post + `versions` count + trend title
 ### `PATCH /posts/{id}` 🔒 — edit `title`/`hook`/`body`/`hashtags[]`; every save snapshots a version
 ### `POST /posts/{id}/status` 🔒 — `draft|review|ready|archived`
+### `POST /posts/bulk` 🔒 — `{ ids[], action: "status" | "delete", status? }`, up to 100
+Returns `{ changed, message, undo[] }`. Send `undo` as `posts` to `POST /posts/bulk/undo` to put statuses and
+posted dates back. Deleting cannot be undone.
 ### `POST /posts/{id}/regenerate` 🔒 → **202** queues a fresh draft with the same format/tone/angle (lands as a new variant)
 ### `POST /posts/{id}/hashtags` 🔒 → **202** queues AI hashtag selection (worker fills the post)
 ### `DELETE /posts/{id}` 🔒 — **permanent**: versions + image rows cascade, stored image files are purged
@@ -234,7 +295,7 @@ Posts grouped under their trend — powers the Studio. Query: `status`, `format`
 
 `PostResource` fields: `id, trend_id, trend{id,title}, title, hook, body, hashtags[],
 format, tone, angle, status, quality_score, quality_breakdown, word_count,
-version_count, generated_at, updated_at`.
+version_count, planned_for, generated_at, updated_at`.
 
 Hashtags are normalized server-side: `#` stripped, spaces/hyphens joined PascalCase,
 alphanumeric only, deduped, max 8 tags × 30 chars.
@@ -245,6 +306,11 @@ alphanumeric only, deduped, max 8 tags × 30 chars.
 `engineering_lesson`, `release_highlight`, `tool_discovery`,
 `performance_breakdown`, `architecture_insight`, `debugging_story`,
 `developer_debate`, `case_study`.
+
+## Versions
+
+### `GET /posts/{post}/versions` 🔒 — the last 50 saves with their text
+### `POST /posts/{post}/versions/{version}/restore` 🔒 — puts that text back as a new version
 
 ## Visual assets
 

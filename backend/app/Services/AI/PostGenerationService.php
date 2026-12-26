@@ -9,6 +9,8 @@ use App\Models\Trend;
 use App\Repositories\Contracts\ContentPostRepositoryInterface;
 use App\Services\AI\Concerns\LogsAiGenerations;
 use App\Support\Hashtags;
+use App\Support\WritingProfile;
+use Illuminate\Support\Arr;
 
 class PostGenerationService
 {
@@ -30,13 +32,19 @@ class PostGenerationService
     {
         ['research' => $research] = app(ResearchService::class)->getOrGenerate($trend);
 
+        $voice = WritingProfile::prompt();
+
         $requestHash = hash('sha256', implode('|', [
             'post',
             'v2', // v2: body no longer contains the hook (separate fields)
             $trend->id,
             $trend->item_count,
             $spec->fingerprint(),
-            md5(json_encode($research)),
+            // Sorted, because MySQL returns stored JSON keys in its own order.
+            // Unsorted, a retried job missed its first post and wrote another.
+            md5(json_encode(Arr::sortRecursive($research))),
+            // Only when set, so posts written before this existed stay cached.
+            ...($voice !== '' ? [md5($voice)] : []),
         ]));
 
         if (! $force) {
@@ -69,7 +77,7 @@ class PostGenerationService
 
         try {
             $response = $this->manager->provider()->complete(
-                $this->prompts->render('post.system'),
+                $this->prompts->render('post.system').$voice,
                 $prompt,
             );
         } catch (\Throwable $e) {

@@ -23,6 +23,7 @@ class ReclassifyTrendsCommand extends Command
         $changed = 0;
 
         Trend::query()
+            ->collected()
             ->with('technologies:id')
             ->chunkById(100, function ($trends) use ($classifier, $dryRun, &$processed, &$changed) {
                 foreach ($trends as $trend) {

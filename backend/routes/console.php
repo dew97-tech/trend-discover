@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Heartbeat;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -19,12 +20,18 @@ Schedule::command('pipeline:run')->dailyAt('01:00')->withoutOverlapping();
 // already scored by the pipeline).
 Schedule::command('trends:score')->dailyAt('02:00');
 
+// Lets the app warn when the scheduler is not running.
+Schedule::call(fn () => Heartbeat::beat(Heartbeat::SCHEDULER))->everyMinute()->name('heartbeat');
+
 // Automatic posts. Their days and times are set in Automation, so this only
 // checks which ones are due.
 Schedule::command('posts:run-schedules')->everyMinute()->withoutOverlapping(10);
 
 // Gateway rotates its model roster; refresh cheap/fast fallbacks daily.
 Schedule::command('ai:refresh-models')->dailyAt('03:20');
+
+// Old notices.
+Schedule::command('model:prune', ['--model' => [\App\Models\Notice::class]])->daily();
 
 // Expired bearer tokens are useless; drop them instead of hoarding hashes.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();

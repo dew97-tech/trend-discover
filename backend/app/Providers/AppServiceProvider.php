@@ -2,8 +2,13 @@
 
 namespace App\Providers;
 
+use App\Support\Heartbeat;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Queue\Events\Looping;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -34,6 +39,25 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // The scheduler first acts on the next full minute. Without this, a fresh
+        // start would look like it was not running until then.
+        Event::listen(function (CommandStarting $event): void {
+            if ($event->command === 'schedule:work') {
+                Heartbeat::beat(Heartbeat::SCHEDULER);
+            }
+        });
+
+        Event::listen(Looping::class, fn () => Heartbeat::beat(Heartbeat::WORKER));
+
+        // `php artisan dev` starts everything the app needs in one terminal.
+        if ($this->app->runningInConsole()) {
+            DevCommands::withoutDefaultCommands();
+            DevCommands::artisan('serve', 'api');
+            DevCommands::artisan('schedule:work', 'scheduler');
+            DevCommands::artisan('queue:work --sleep=1', 'worker');
+            DevCommands::register('npm --prefix ../frontend run dev', 'app');
+        }
+
         RateLimiter::for('auth', function (Request $request) {
             // Normalised like the user lookup: MySQL matches emails without
             // regard to case, so raw input would give each casing its own bucket.

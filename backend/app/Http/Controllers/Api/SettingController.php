@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Source;
 use App\Models\SystemSetting;
+use App\Support\FocusTopics;
+use App\Support\WritingProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 
 class SettingController extends Controller
@@ -31,6 +34,8 @@ class SettingController extends Controller
             'limits' => SystemSetting::get('generation.limits', []),
             'model' => SystemSetting::get('ai.model', config('ai.providers.opencode_go.model')),
             'allowed_models' => config('ai.providers.opencode_go.allowed_models'),
+            'writing_profile' => WritingProfile::get(),
+            'focus' => FocusTopics::get(),
             'auto_discover' => $this->catalog->autoDiscoverEnabled(),
             'auto_models' => $this->catalog->autoModels(),
             'models_refreshed_at' => $this->catalog->refreshedAt(),
@@ -50,6 +55,15 @@ class SettingController extends Controller
             'limits.max_generations_per_trend' => ['sometimes', 'integer', 'between:1,10'],
             'limits.max_image_prompts_per_post' => ['sometimes', 'integer', 'between:0,5'],
             'limits.daily_ai_call_budget' => ['sometimes', 'integer', 'between:1,5000'],
+            'writing_profile' => ['sometimes', 'array:'.implode(',', WritingProfile::FIELDS)],
+            'writing_profile.about' => ['nullable', 'string', 'max:500'],
+            'writing_profile.samples' => ['nullable', 'string', 'max:9000'],
+            'writing_profile.avoid' => ['nullable', 'string', 'max:500'],
+            'focus' => ['sometimes', 'array:technology_slugs,category_slugs'],
+            'focus.technology_slugs' => ['present_with:focus', 'array', 'max:40'],
+            'focus.technology_slugs.*' => ['string', 'distinct', 'exists:technologies,slug'],
+            'focus.category_slugs' => ['present_with:focus', 'array', 'max:20'],
+            'focus.category_slugs.*' => ['string', 'distinct', 'exists:categories,slug'],
             'auto_discover' => ['sometimes', 'boolean'],
             'model' => ['sometimes', 'string', \Illuminate\Validation\Rule::in($allowedModels)],
         ]);
@@ -79,6 +93,15 @@ class SettingController extends Controller
                 array_merge($current, $validated['limits']),
                 group: 'cost_control',
             );
+        }
+
+        if (isset($validated['writing_profile'])) {
+            SystemSetting::put(WritingProfile::SETTING, $validated['writing_profile'], group: 'ai');
+        }
+
+        if (isset($validated['focus']) && $validated['focus'] !== FocusTopics::get()) {
+            SystemSetting::put(FocusTopics::SETTING, $validated['focus'], group: 'scoring');
+            Artisan::queue('trends:score');
         }
 
         if (isset($validated['auto_discover'])) {

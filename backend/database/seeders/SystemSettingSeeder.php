@@ -9,7 +9,7 @@ class SystemSettingSeeder extends Seeder
 {
     public function run(): void
     {
-        SystemSetting::put(
+        $this->default(
             key: 'scoring.weights.default',
             value: [
                 'freshness' => 0.16,
@@ -26,7 +26,7 @@ class SystemSettingSeeder extends Seeder
             group: 'scoring',
         );
 
-        SystemSetting::put(
+        $this->default(
             key: 'generation.limits',
             value: [
                 'max_generations_per_trend' => 3,
@@ -36,7 +36,7 @@ class SystemSettingSeeder extends Seeder
             group: 'cost_control',
         );
 
-        SystemSetting::put(
+        $this->default(
             key: 'collection.schedule',
             value: [
                 'hn_cron' => '0 */4 * * *',
@@ -48,5 +48,11 @@ class SystemSettingSeeder extends Seeder
             ],
             group: 'collection',
         );
+    }
+
+    /** Never overwrite: these are edited in Settings. */
+    private function default(string $key, mixed $value, string $group): void
+    {
+        SystemSetting::query()->firstOrCreate(['key' => $key], ['value' => $value, 'group' => $group]);
     }
 }

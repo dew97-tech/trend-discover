@@ -102,7 +102,7 @@ class PostRevisionController extends Controller
         return response()->json([
             'message' => 'Revision applied — quality re-check queued.',
             'data' => new PostResource(
-                $post->fresh(['trend:id,title'])->loadCount('versions'),
+                $post->fresh(['trend:id,title,origin,source_url'])->loadCount('versions'),
             ),
         ]);
     }

@@ -91,6 +91,7 @@ class TrendClusterer
     private function openTrendIndex(): array
     {
         return Trend::query()
+            ->collected()
             ->active()
             ->where('last_seen_at', '>=', now()->subDays($this->windowDays))
             ->orderByDesc('last_seen_at')

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Notifications\Notifier;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,7 +16,7 @@ class PostSchedule extends Model
 {
     protected $fillable = [
         'name', 'is_enabled', 'days', 'run_at', 'timezone', 'posts_per_run',
-        'refresh_first', 'category_id', 'technology_id', 'format', 'tone',
+        'refresh_first', 'plan_posts', 'category_id', 'technology_id', 'format', 'tone',
         'angle', 'hashtags',
     ];
 
@@ -24,6 +25,7 @@ class PostSchedule extends Model
         'timezone' => 'UTC',
         'posts_per_run' => 1,
         'refresh_first' => true,
+        'plan_posts' => true,
         'tone' => 'technical',
     ];
 
@@ -32,6 +34,7 @@ class PostSchedule extends Model
         return [
             'is_enabled' => 'boolean',
             'refresh_first' => 'boolean',
+            'plan_posts' => 'boolean',
             'days' => 'array',
             'hashtags' => 'array',
             'posts_per_run' => 'integer',
@@ -67,6 +70,14 @@ class PostSchedule extends Model
         }
 
         throw new \LogicException("Schedule [{$this->name}] has no days selected.");
+    }
+
+    /** Shows the reason in Automation and tells the author. */
+    public function recordFailure(string $reason): void
+    {
+        $this->forceFill(['last_error' => $reason])->save();
+
+        Notifier::send(Notice::WRITING_FAILED, "{$this->name} could not write a post", $reason, '/jobs');
     }
 
     public function category(): BelongsTo

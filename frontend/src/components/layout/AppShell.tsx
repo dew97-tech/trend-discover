@@ -13,8 +13,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { useNotices } from '@/features/notifications/use-notices'
 import {
   BooksIcon,
+  CalendarIcon,
   CaretUpIcon,
   CrosshairIcon,
   DesktopIcon,
@@ -31,6 +34,7 @@ import {
 import { cn } from '@/lib/utils'
 import { BrandMark } from './BrandMark'
 import { CommandPalette } from './CommandPalette'
+import { SystemStatusBanner } from './SystemStatusBanner'
 
 interface NavItem {
   to: string
@@ -39,6 +43,9 @@ interface NavItem {
   end?: boolean
 }
 
+const CALENDAR: NavItem = { to: '/calendar', label: 'Calendar', icon: CalendarIcon }
+
+/** The five bottom tabs on phones. The rail adds Calendar after Library. */
 const PRIMARY: NavItem[] = [
   { to: '/', label: 'Overview', icon: SquaresFourIcon, end: true },
   { to: '/trends', label: 'Trends', icon: CrosshairIcon },
@@ -46,6 +53,8 @@ const PRIMARY: NavItem[] = [
   { to: '/library', label: 'Library', icon: BooksIcon },
   { to: '/jobs', label: 'Automation', icon: PulseIcon },
 ]
+
+const RAIL: NavItem[] = [...PRIMARY.slice(0, 4), CALENDAR, ...PRIMARY.slice(4)]
 
 const SETTINGS: NavItem = { to: '/settings', label: 'Settings', icon: GearSixIcon }
 
@@ -86,11 +95,16 @@ function AccountMenu({ onSignOut, children }: { onSignOut: () => void; children:
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="lg:hidden">
+          <Link to="/calendar">
+            <CalendarIcon className="size-4" /> Calendar
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="lg:hidden">
           <Link to="/settings">
             <GearSixIcon className="size-4" /> Settings
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme} aria-label="Theme">
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme} aria-label="Light or dark">
           <DropdownMenuRadioItem value="light">
             <SunIcon className="size-4" /> Light
           </DropdownMenuRadioItem>
@@ -115,6 +129,7 @@ export function AppShell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const { notices, unread, markRead } = useNotices()
   const initials = user?.name.slice(0, 2).toUpperCase()
 
   useEffect(() => {
@@ -148,10 +163,13 @@ export function AppShell() {
 
       {/* Desktop rail */}
       <aside className="sticky top-0 hidden h-svh flex-col bg-rail text-rail-foreground lg:flex">
-        <Link to="/" className={cn('m-3 flex items-center gap-2.5 rounded-md p-1.5', RAIL_FOCUS)}>
-          <BrandMark />
-          <span className="font-bold tracking-tight">Trend Discover</span>
-        </Link>
+        <div className="m-3 flex items-center justify-between">
+          <Link to="/" className={cn('flex items-center gap-2.5 rounded-md p-1.5', RAIL_FOCUS)}>
+            <BrandMark />
+            <span className="font-bold tracking-tight">Trend Discover</span>
+          </Link>
+          <NotificationBell notices={notices} unread={unread} onOpen={markRead} className="size-8" />
+        </div>
 
         <button
           type="button"
@@ -162,12 +180,12 @@ export function AppShell() {
           )}
         >
           <MagnifyingGlassIcon className="size-4" />
-          Go to
+          Search
           <kbd className="ml-auto text-xs">⌘K</kbd>
         </button>
 
         <nav className="flex-1 space-y-1 px-3" aria-label="Primary">
-          {PRIMARY.map((item) => (
+          {RAIL.map((item) => (
             <RailLink key={item.to} {...item} />
           ))}
         </nav>
@@ -200,12 +218,13 @@ export function AppShell() {
         </Link>
         <button
           type="button"
-          aria-label="Go to a page"
+          aria-label="Search"
           onClick={() => setPaletteOpen(true)}
           className={cn('ml-auto flex size-11 items-center justify-center rounded-md', RAIL_FOCUS)}
         >
           <MagnifyingGlassIcon className="size-5" />
         </button>
+        <NotificationBell notices={notices} unread={unread} onOpen={markRead} className="size-11" />
         <AccountMenu onSignOut={handleLogout}>
           <button
             type="button"
@@ -220,6 +239,7 @@ export function AppShell() {
       </header>
 
       <main id="main-content" tabIndex={-1} className="min-w-0 pb-20 outline-none lg:pb-0">
+        <SystemStatusBanner />
         <Outlet />
       </main>
 

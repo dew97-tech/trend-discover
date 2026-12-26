@@ -10,7 +10,10 @@
 # one command: opens scheduler + worker (+ frontend) in separate terminals
 powershell -ExecutionPolicy Bypass -File scripts/start-stack.ps1
 
-# ...or manually (2 terminals):
+# ...or everything, API included, in this terminal:
+cd backend; php artisan dev
+
+# ...or one by one:
 cd "G:\Office Work Kandari\trend-discover-project\backend"
 php artisan serve                 # :8000 (API)
 php artisan schedule:work         # triggers pipeline:run daily at 01:00
@@ -96,17 +99,12 @@ Then `php artisan trends:detect` to rebuild clusters with current logic.
 
 **RSS/blog/YouTube feed (no code):**
 
-1. Add `{name, url}` to the right source in `SourceSeeder` — blogs go under
-   `engineering-rss`, videos under `youtube` (YouTube channel RSS:
-   `https://www.youtube.com/feeds/videos.xml?channel_id=UC…`; find the ID via
-   the channel page's `externalId` meta — a consent cookie
-   `CONSENT=YES+cb.20210328-17-p0.en+FX+917` makes the page render without the
-   redirect). `media:statistics` views are captured automatically and counted as
-   views ÷ 200 in engagement. Current channels: KodeKloud, Laravel Daily,
-   Learn with Sumit, Web Dev Cody, ByteByteGo, CodeWithHarry.
-2. `php artisan db:seed --class=SourceSeeder`
-3. Optional cron line in `routes/console.php` (youtube already runs at `35 */6`)
-4. Test: `php artisan trends:collect <source-name>` then `queue:work --stop-when-empty`;
+1. In **Settings, Sources**, paste the address of the site or YouTube channel and press
+   Follow. The feed is found, followed and fetched at once.
+2. If a YouTube handle is not recognised, paste the channel address with its id:
+   `https://www.youtube.com/channel/UC…`. Views are counted as views ÷ 200 in engagement.
+3. Feeds that stop working are marked in the same list, and do not stop the others.
+4. To check by hand: `php artisan trends:collect <source-name>` then `queue:work --stop-when-empty`;
    verify rows in `source_items`, second run must insert 0
 
 **New API collector (code):**
@@ -125,7 +123,7 @@ Then `php artisan trends:detect` to rebuild clusters with current logic.
 | Knob | Where | Effect |
 |---|---|---|
 | Scoring weights | `system_settings` key `scoring.weights.default` | composite formula (hot); composite is normalized by the sum of positive weights so old sets keep working |
-| Focus topics | `config/trending.php` `focus.*` | which tech slugs / categories earn the `topic_focus` boost (soft, never hides trends) |
+| Focus topics | Settings, Focus topics (defaults in `config/trending.php`) | which technologies and categories earn the `topic_focus` boost (soft, never hides trends) |
 | Hack keywords | `config/trending.php` `hack_keywords` | tips/tricks/hacks phrasing that boosts usefulness + sets the `hack_style` badge |
 | Cluster threshold | `TrendClusterer` ctor default 0.55 | title-merge aggressiveness |
 | Saturation sibling threshold | `SaturationAnalyzer` 0.45 | what counts as duplicate coverage |
@@ -244,6 +242,20 @@ php artisan posts:nightly --force      # another post even if today's exists
   metadata) and `.txt` (body + `#hashtags`, paste-ready). Also printed to
   stdout. Scheduled daily at 02:30 after the 02:00 re-score.
 
+## 8c.2 Notifications
+
+The bell lists the last 20. Old ones are deleted after 60 days.
+
+- **Pop-ups** work while the app is open in a tab. The browser asks for permission once per device.
+- **Email** needs a mail server. Set the `MAIL_*` values in `backend/.env`, then
+  `php artisan config:clear` and restart the worker. With `MAIL_MAILER=log` mails only reach
+  `storage/logs/laravel.log`.
+- **Telegram** needs a bot from @BotFather. Send the bot a message before pressing Connect, because a bot
+  cannot start a chat. The token is encrypted with `APP_KEY`: connect again if that key changes.
+- Links use `FRONTEND_URL`.
+
+The worker sends them, and tries three times. Failures are logged as warnings.
+
 ## 8d. Post lifecycle & Studio
 
 - **Studio** (`/studio`) groups posts under the trend they came from: variant rows show
@@ -315,7 +327,6 @@ php artisan test --filter=NightlyPost   # nightly selection suite
   a backup of the pre-change ini is at `C:\php\php.ini.bak-opencode`).
 - Migrations skip MySQL-only FULLTEXT indexes on non-MySQL drivers, so a fresh
   MySQL install keeps identical indexes while tests run anywhere.
-- Current coverage: `RunLogger::fileStem` mapping, per-job log file writing
-  (one file per job per day, no shared pipeline file), nightly candidate
-  filtering/ranking, practical-preference, recency exclusion, and format
-  matching/rotation.
+- No test reaches the network. Outside services are replaced with recorded answers.
+- `cd frontend && npm test` runs the screens against a stand-in API, and checks every
+  theme for readable contrast.

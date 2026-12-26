@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   ArrowsClockwiseIcon,
   CircleNotchIcon,
@@ -18,12 +19,15 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { EmptyState } from '@/components/shared/EmptyState'
 import { HelpTip } from '@/components/shared/HelpTip'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { fetchSources, type SourceRow } from './api'
+import { NotificationsCard } from '../notifications/NotificationsCard'
+import { AppearanceCard } from './AppearanceCard'
+import { FocusCard } from './FocusCard'
+import { SourcesCard } from './SourcesCard'
+import { WritingProfileCard, type WritingProfile } from './WritingProfileCard'
 
 interface Weights extends Record<string, number> {}
 
@@ -72,7 +76,7 @@ const WEIGHT_FIELDS: WeightField[] = [
   {
     key: 'topic_focus',
     label: 'Focus topics',
-    help: 'Soft boost for Laravel, PHP/TypeScript, React, Next.js and database topics. Never hides other trends.',
+    help: 'How much the topics you chose under Focus topics lift a trend. Never hides other trends.',
   },
   {
     key: 'developer_interest',
@@ -110,14 +114,19 @@ const LIMIT_FIELDS: Array<{ key: string; label: string; help: string }> = [
 ]
 
 const SECTIONS = [
+  ['voice', 'Writing style'],
+  ['topics', 'Focus topics'],
+  ['sources', 'Sources'],
+  ['notifications', 'Notifications'],
+  ['appearance', 'Appearance'],
   ['scoring', 'Trend scoring'],
   ['model', 'AI model'],
   ['backups', 'Backup models'],
   ['limits', 'Usage limits'],
-  ['sources', 'Data sources'],
 ] as const
 
 export function SettingsPage() {
+  const [profile, setProfile] = useState<WritingProfile | null>(null)
   const [weights, setWeights] = useState<Weights>({})
   const [limits, setLimits] = useState<Record<string, number>>({})
   const [model, setModel] = useState('')
@@ -125,21 +134,30 @@ export function SettingsPage() {
   const [autoDiscover, setAutoDiscover] = useState(true)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [sources, setSources] = useState<SourceRow[] | null>(null)
   const [savingWeights, setSavingWeights] = useState(false)
   const [savingLimits, setSavingLimits] = useState(false)
 
   useEffect(() => {
-    api<{ weights: Weights; limits: Record<string, number>; model: string }>('/settings')
+    api<{
+      weights: Weights
+      limits: Record<string, number>
+      model: string
+      writing_profile: WritingProfile
+    }>('/settings')
       .then((d) => {
         setWeights(d.weights)
         setLimits(d.limits)
         setModel(d.model)
+        setProfile(d.writing_profile)
       })
       .catch(() => toast.error('Failed to load settings.'))
-
-    fetchSources().then(setSources).catch(() => null)
   }, [])
+
+  // Links such as /settings#notifications. The browser only does this on a full load.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [hash])
 
   const loadModels = useCallback(() => {
     return api<{
@@ -254,23 +272,6 @@ export function SettingsPage() {
       })
   }
 
-  function toggleSource(source: SourceRow) {
-    api(`/sources/${source.id}`, {
-      method: 'PATCH',
-      body: { is_enabled: !source.is_enabled },
-    })
-      .then(() =>
-        setSources(
-          (prev) =>
-            prev?.map((s) =>
-              s.id === source.id ? { ...s, is_enabled: !source.is_enabled } : s,
-            ) ?? null,
-        ),
-      )
-      .then(() => toast.success(`${source.name} ${source.is_enabled ? 'disabled' : 'enabled'}.`))
-      .catch(() => toast.error('Toggle failed.'))
-  }
-
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader title="Settings" description="Changes apply to the next run. Nothing needs a restart." />
@@ -289,6 +290,11 @@ export function SettingsPage() {
         </nav>
 
         <div className="space-y-6">
+      <WritingProfileCard saved={profile} />
+      <FocusCard />
+      <SourcesCard />
+      <NotificationsCard />
+      <AppearanceCard />
 
       <Card id="scoring" className="scroll-mt-20 p-5 lg:scroll-mt-8">
         <CardHeader className="px-0">
@@ -537,40 +543,6 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card id="sources" className="scroll-mt-20 p-5 lg:scroll-mt-8">
-        <CardHeader className="px-0">
-          <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
-            Data sources
-            <HelpTip text="Sources are fetched automatically every day. Disable one to stop using it without deleting existing items." />
-          </h2>
-        </CardHeader>
-        <CardContent className="px-0">
-          {!sources ? (
-            <p className="text-xs text-muted-foreground">Loading sources…</p>
-          ) : sources.length === 0 ? (
-            <EmptyState title="No sources configured" />
-          ) : (
-            sources.map((source) => (
-              <div
-                key={source.id}
-                className="flex items-center justify-between border-b py-2 last:border-0"
-              >
-                <div>
-                  <p className="text-sm font-medium">{source.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {source.items_count.toLocaleString()} items fetched
-                  </p>
-                </div>
-                <Switch
-                  checked={source.is_enabled}
-                  aria-label={`Collect from ${source.name}`}
-                  onCheckedChange={() => toggleSource(source)}
-                />
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
         </div>
       </div>
     </div>

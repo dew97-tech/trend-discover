@@ -12,7 +12,7 @@ class PostResource extends JsonResource
         return [
             'id' => $this->id,
             'trend_id' => $this->trend_id,
-            'trend' => $this->whenLoaded('trend', fn () => $this->trend?->only(['id', 'title'])),
+            'trend' => $this->whenLoaded('trend', fn () => $this->trend?->only(['id', 'title', 'origin', 'source_url'])),
             'title' => $this->title,
             'hook' => $this->hook,
             'body' => $this->body,
@@ -28,6 +28,7 @@ class PostResource extends JsonResource
             'generated_at' => $this->generated_at?->toIso8601String(),
             'published_at' => $this->published_at?->toIso8601String(),
             'published_channel' => $this->published_channel,
+            'planned_for' => $this->planned_for?->toDateString(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

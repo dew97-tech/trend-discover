@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\PostSchedule;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -50,12 +50,18 @@ return new class extends Migration
 
         // The nightly post used to be fixed in routes/console.php. It carries
         // on as the first schedule, now editable.
-        PostSchedule::query()->create([
+        // Plain queries, not the model, which will gain columns this table lacks.
+        $next = now()->setTime(2, 30);
+
+        DB::table('post_schedules')->insert([
             'name' => 'Daily post',
-            'days' => [1, 2, 3, 4, 5, 6, 7],
+            'days' => json_encode([1, 2, 3, 4, 5, 6, 7]),
             'run_at' => '02:30',
             'timezone' => config('app.timezone'),
             'refresh_first' => false,
+            'next_run_at' => $next->isPast() ? $next->addDay() : $next,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
     }
 

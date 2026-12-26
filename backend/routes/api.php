@@ -1,14 +1,21 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CalendarController;
 use App\Http\Controllers\Api\ContentImageController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\FeedController;
+use App\Http\Controllers\Api\IdeaController;
 use App\Http\Controllers\Api\JobRunController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PostController;
 use App\Http\Controllers\Api\PostRevisionController;
 use App\Http\Controllers\Api\PostScheduleController;
+use App\Http\Controllers\Api\PostVersionController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\SourceController;
+use App\Http\Controllers\Api\SystemStatusController;
+use App\Http\Controllers\Api\TechnologyController;
 use App\Http\Controllers\Api\TrendController;
 use App\Http\Middleware\EnforceSessionExpiry;
 use Illuminate\Http\JsonResponse;
@@ -57,12 +64,36 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
 
     Route::get('/taxonomy', [TrendController::class, 'taxonomy']);
     Route::get('/trends', [TrendController::class, 'index']);
-    Route::get('/trends/{id}', [TrendController::class, 'show']);
+    Route::get('/trends/{id}', [TrendController::class, 'show'])->name('trends.show');
     Route::post('/trends/{id}/rescore', [TrendController::class, 'rescore'])->middleware('throttle:ai');
     Route::patch('/trends/{id}/workflow-status', [TrendController::class, 'updateWorkflowStatus']);
     Route::post('/trends/{id}/generate', [TrendController::class, 'generate'])->middleware('throttle:ai');
     Route::delete('/trends/{id}', [TrendController::class, 'destroy']);
     Route::post('/trends/{id}/restore', [TrendController::class, 'restore']);
+
+    Route::get('/system/status', SystemStatusController::class);
+
+    // Notifications
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/read', [NotificationController::class, 'markRead']);
+    Route::get('/notifications/settings', [NotificationController::class, 'settings']);
+    Route::patch('/notifications/settings', [NotificationController::class, 'updateSettings']);
+    Route::post('/notifications/telegram', [NotificationController::class, 'connectTelegram'])->middleware('throttle:ai');
+    Route::delete('/notifications/telegram', [NotificationController::class, 'disconnectTelegram']);
+    Route::post('/notifications/test', [NotificationController::class, 'test'])->middleware('throttle:ai');
+
+    // Calendar
+    Route::get('/calendar', [CalendarController::class, 'index']);
+    Route::patch('/posts/{post}/plan', [CalendarController::class, 'plan']);
+
+    // Own ideas and links
+    Route::post('/ideas', [IdeaController::class, 'store'])->middleware('throttle:ai');
+
+    // Feeds and technologies to follow
+    Route::post('/feeds', [FeedController::class, 'store'])->middleware('throttle:ai');
+    Route::delete('/sources/{source}/feeds', [FeedController::class, 'destroy']);
+    Route::post('/technologies', [TechnologyController::class, 'store']);
+    Route::delete('/technologies/{technology}', [TechnologyController::class, 'destroy']);
 
     // Automatic posts
     Route::get('/schedules', [PostScheduleController::class, 'index']);
@@ -76,6 +107,8 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
     Route::delete('/schedules/{schedule}/images/{image}', [PostScheduleController::class, 'destroyImage']);
 
     Route::get('/posts', [PostController::class, 'index']);
+    Route::post('/posts/bulk', [PostController::class, 'bulk']);
+    Route::post('/posts/bulk/undo', [PostController::class, 'undoBulk']);
     Route::get('/posts/grouped', [PostController::class, 'grouped']);
     Route::delete('/posts', [PostController::class, 'destroyByTrend']);
     Route::get('/posts/{id}', [PostController::class, 'show']);
@@ -91,6 +124,10 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
     Route::post('/posts/{post}/images/prompt', [ContentImageController::class, 'generatePrompt'])->middleware('throttle:ai');
     Route::post('/posts/{post}/images/upload', [ContentImageController::class, 'upload']);
     Route::delete('/images/{id}', [ContentImageController::class, 'destroy']);
+
+    // Saved versions
+    Route::get('/posts/{post}/versions', [PostVersionController::class, 'index']);
+    Route::post('/posts/{post}/versions/{version}/restore', [PostVersionController::class, 'restore']);
 
     // AI revision suggestions (hook/body corrections)
     Route::get('/posts/{post}/revisions', [PostRevisionController::class, 'index']);

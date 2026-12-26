@@ -4,6 +4,7 @@ namespace App\Domain\Trending\Collectors;
 
 use App\Models\Source;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
@@ -20,17 +21,23 @@ final class GitHubCollector implements CollectorInterface
             ->merge($this->latestReleases($source));
     }
 
+    private function client(Source $source): PendingRequest
+    {
+        $token = config('services.github.token');
+
+        // An empty token would be sent as a malformed one.
+        return Http::baseUrl($source->base_url ?? 'https://api.github.com')
+            ->withUserAgent('trend-discover/1.0')
+            ->when(filled($token), fn (PendingRequest $request) => $request->withToken($token));
+    }
+
     private function trendingRepositories(Source $source, string $since, int $minStars): Collection
     {
-        $topics = implode(',', array_slice($config['watched_topics'] ?? [], 0, 5));
-
-        $response = Http::baseUrl($source->base_url ?? 'https://api.github.com')
+        $response = $this->client($source)
             ->timeout(20)
-            ->withToken(config('services.github.token'))
-            ->withUserAgent('trend-discover/1.0')
             ->retry(2, 1000, throw: false)
             ->get('/search/repositories', [
-                'q' => "created:>={$since} stars:>={$minStars}".($topics !== '' ? " topic:{$topics}" : ''),
+                'q' => "created:>={$since} stars:>={$minStars}",
                 'sort' => 'stars',
                 'order' => 'desc',
                 'per_page' => 30,
@@ -71,10 +78,8 @@ final class GitHubCollector implements CollectorInterface
         return collect($repos)
             ->take(10)
             ->map(function (string $repo) use ($source) {
-                $response = Http::baseUrl($source->base_url ?? 'https://api.github.com')
+                $response = $this->client($source)
                     ->timeout(15)
-                    ->withToken(config('services.github.token'))
-                    ->withUserAgent('trend-discover/1.0')
                     ->retry(1, 500, throw: false)
                     ->get("/repos/{$repo}/releases/latest");
 

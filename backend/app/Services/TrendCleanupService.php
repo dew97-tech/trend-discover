@@ -22,7 +22,7 @@ class TrendCleanupService
      */
     public function staleQuery(CarbonInterface $cutoff): Builder
     {
-        return Trend::query()->where(function (Builder $query) use ($cutoff): void {
+        return Trend::query()->collected()->where(function (Builder $query) use ($cutoff): void {
             $query->where('last_seen_at', '<=', $cutoff)
                 ->orWhere(function (Builder $query) use ($cutoff): void {
                     $query->whereNull('last_seen_at')

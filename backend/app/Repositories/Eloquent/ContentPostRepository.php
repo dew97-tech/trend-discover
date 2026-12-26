@@ -7,6 +7,7 @@ use App\Models\ContentPost;
 use App\Models\ContentVersion;
 use App\Models\Trend;
 use App\Repositories\Contracts\ContentPostRepositoryInterface;
+use App\Support\WordSearch;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +16,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     public function filterPaginated(array $filters, int $perPage = 20): CursorPaginator
     {
         return ContentPost::query()
-            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
+            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url'])])
             ->with(['images' => fn ($q) => $q->select(['id', 'content_post_id', 'type', 'status', 'file_path'])])
             ->withCount('versions')
             ->when($filters['status'] ?? null, function ($q, $status) {
@@ -31,12 +32,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
             ->when($filters['trend_id'] ?? null, fn ($q, $trendId) => $q->where('trend_id', $trendId))
             ->when(
                 $filters['search'] ?? null,
-                fn ($q, $search) => $q->where(function ($q) use ($search) {
-                    $term = '%'.$search.'%';
-                    $q->where('title', 'like', $term)
-                        ->orWhere('hook', 'like', $term)
-                        ->orWhere('body', 'like', $term);
-                }),
+                fn ($q, $search) => WordSearch::apply($q, ['content_posts.title', 'content_posts.hook', 'content_posts.body'], $search),
             )
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
@@ -58,12 +54,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
                 ->when($filters['format'] ?? null, fn ($q, $format) => $q->where('format', $format))
                 ->when(
                     $filters['search'] ?? null,
-                    fn ($q, $search) => $q->where(function ($q) use ($search) {
-                        $term = '%'.$search.'%';
-                        $q->where('title', 'like', $term)
-                            ->orWhere('hook', 'like', $term)
-                            ->orWhere('body', 'like', $term);
-                    }),
+                    fn ($q, $search) => WordSearch::apply($q, ['content_posts.title', 'content_posts.hook', 'content_posts.body'], $search),
                 );
         };
 
@@ -136,7 +127,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     public function recent(int $limit = 4): \Illuminate\Support\Collection
     {
         return ContentPost::query()
-            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
+            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url'])])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->limit($limit)
@@ -150,7 +141,7 @@ class ContentPostRepository implements ContentPostRepositoryInterface
     public function latestForToday(): ?ContentPost
     {
         return ContentPost::query()
-            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title'])])
+            ->with(['trend' => fn ($q) => $q->withTrashed()->select(['id', 'title', 'origin', 'source_url'])])
             // A rolling day, not a calendar one: midnight UTC falls in the
             // middle of the working day for many people.
             ->where('generated_at', '>=', now()->subDay())

@@ -5,6 +5,8 @@ namespace App\Repositories\Eloquent;
 use App\Enums\TrendWorkflowStatus;
 use App\Models\Trend;
 use App\Repositories\Contracts\TrendRepositoryInterface;
+use App\Support\FocusTopics;
+use App\Support\WordSearch;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -14,6 +16,7 @@ class TrendRepository implements TrendRepositoryInterface
     public function filterPaginated(array $filters, int $perPage = 25): CursorPaginator
     {
         return Trend::query()
+            ->collected()
             ->with('category:id,name,slug')
             ->withExists('posts as has_post')
             ->when(
@@ -49,10 +52,10 @@ class TrendRepository implements TrendRepositoryInterface
                 fn ($q) => $q->where(function ($q) {
                     $q->whereHas('technologies', fn ($t) => $t->whereIn(
                         'technologies.slug',
-                        config('trending.focus.technology_slugs', []),
+                        FocusTopics::technologies(),
                     ))->orWhereHas('category', fn ($c) => $c->whereIn(
                         'categories.slug',
-                        config('trending.focus.category_slugs', []),
+                        FocusTopics::categories(),
                     ));
                 }),
             )
@@ -62,10 +65,7 @@ class TrendRepository implements TrendRepositoryInterface
             )
             ->when(
                 $filters['search'] ?? null,
-                // SQLite has no FULLTEXT support; MySQL uses the index.
-                fn ($q, $search) => $q->getConnection()->getDriverName() === 'sqlite'
-                    ? $q->whereAny(['title', 'summary'], 'like', '%'.$search.'%')
-                    : $q->whereFullText(['title', 'summary'], $search),
+                fn ($q, $search) => WordSearch::apply($q, ['trends.title', 'trends.summary'], $search),
             )
             ->orderByDesc('trend_score')
             ->orderByDesc('id')
@@ -75,6 +75,7 @@ class TrendRepository implements TrendRepositoryInterface
     public function topRanked(int $limit = 10): Collection
     {
         return Trend::query()
+            ->collected()
             ->active()
             ->ranked()
             ->with('category:id,name,slug')
@@ -89,6 +90,7 @@ class TrendRepository implements TrendRepositoryInterface
     public function statusCounts(): array
     {
         return Trend::query()
+            ->collected()
             ->selectRaw("status, COUNT(*) as aggregate")
             ->groupBy('status')
             ->pluck('aggregate', 'status')
@@ -98,6 +100,7 @@ class TrendRepository implements TrendRepositoryInterface
     public function highPotentialCount(float $threshold = 75.0): int
     {
         return Trend::query()
+            ->collected()
             ->active()
             ->where('trend_score', '>=', $threshold)
             ->count();
@@ -110,6 +113,7 @@ class TrendRepository implements TrendRepositoryInterface
     public function recommended(int $limit = 4): Collection
     {
         return Trend::query()
+            ->collected()
             ->active()
             ->ranked()
             ->with('category:id,name,slug')
@@ -135,6 +139,7 @@ class TrendRepository implements TrendRepositoryInterface
     public function dailyCandidates(int $limit = 10, array $excludeTrendIds = [], array $filters = []): Collection
     {
         return Trend::query()
+            ->collected()
             ->active()
             ->where('workflow_status', '!=', TrendWorkflowStatus::Posted->value)
             ->where('usefulness_score', '>=', 55)

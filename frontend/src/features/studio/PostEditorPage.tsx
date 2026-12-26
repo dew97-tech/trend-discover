@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
   ArrowsClockwiseIcon,
+  CalendarIcon,
   CheckCircleIcon,
   CheckIcon,
   CircleNotchIcon,
@@ -28,7 +29,11 @@ import { contentFormatLabel } from '@/lib/content-formats'
 import { clearDraft, readDraft, writeDraft } from '@/lib/drafts'
 import { LINKEDIN_FOLD } from '@/lib/post-format'
 import { DESKTOP, useMediaQuery } from '@/lib/use-media-query'
+import { formatDay } from '@/lib/days'
+import { safeUrl } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
+import { planPost } from '../calendar/api'
+import { PlanDialog } from '../calendar/PlanDialog'
 import {
   deletePost,
   fetchPost,
@@ -43,6 +48,7 @@ import {
 import { FormatPickerDialog } from '../trends/FormatPickerDialog'
 import { RevisionPanel } from './RevisionPanel'
 import { PostBodyPreview } from './PostBodyPreview'
+import { VersionHistoryDialog } from './VersionHistoryDialog'
 import { VisualPanel } from './VisualPanel'
 
 const QUALITY_DIMENSIONS: Array<[string, string, string]> = [
@@ -84,6 +90,8 @@ function PostEditor({ id }: { id: string | undefined }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
   const [revisionTarget, setRevisionTarget] = useState<RevisionTarget | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const isDesktop = useMediaQuery(DESKTOP)
@@ -192,8 +200,8 @@ function PostEditor({ id }: { id: string | undefined }) {
   }
 
   /**
-   * Revisions run against the saved post — flush pending edits first so the
-   * AI revises exactly what the author sees.
+   * Revisions and restores work on the saved post, so pending edits are saved
+   * first: nothing is lost and the AI revises what the author sees.
    */
   async function saveBeforeRevision(): Promise<boolean> {
     if (!post || !dirty) return true
@@ -251,6 +259,19 @@ function PostEditor({ id }: { id: string | undefined }) {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Status change failed.')
     }
+  }
+
+  function plan(day: string | null) {
+    if (!post) return
+
+    setPlanOpen(false)
+    planPost(post.id, day)
+      .then(({ data }) => {
+        // Only the day: the editor may hold newer text.
+        setPost((prev) => (prev ? { ...prev, planned_for: data.planned_for } : prev))
+        toast.success(day ? `Planned for ${formatDay(day)}.` : 'Taken off the calendar.')
+      })
+      .catch((err: Error) => toast.error(err.message || 'Could not plan the post.'))
   }
 
   async function handleCopy() {
@@ -385,17 +406,28 @@ function PostEditor({ id }: { id: string | undefined }) {
             {title || hook || 'Untitled post'}
           </h1>
           <StatusBadge status={post.status} className="mt-1.5" />
+          {post.status === 'published' || post.status === 'archived' ? null : (
+            <Button variant="outline" size="sm" onClick={() => setPlanOpen(true)}>
+              <CalendarIcon />
+              {post.planned_for ? formatDay(post.planned_for) : 'Plan a day'}
+            </Button>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">
           {contentFormatLabel(post.format)}, {post.tone}
-          {post.angle ? `, ${post.angle}` : ''}. Version {post.version_count ?? 1}
+          {post.angle ? `, ${post.angle}` : ''}.{' '}
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="rounded-sm font-medium text-signal underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Version {post.version_count ?? 1}
+          </button>
           {post.trend ? (
             <>
               {' '}
               from{' '}
-              <Link to={`/trends?trend=${post.trend.id}`} className="font-medium text-signal underline">
-                {post.trend.title}
-              </Link>
+              <PostOrigin trend={post.trend} />
             </>
           ) : null}
         </p>
@@ -705,6 +737,20 @@ function PostEditor({ id }: { id: string | undefined }) {
         onQueued={() => navigate('/studio')}
       />
 
+      <PlanDialog
+        post={planOpen ? { id: post.id, title: hook || title || null, planned_for: post.planned_for } : null}
+        onClose={() => setPlanOpen(false)}
+        onPlan={plan}
+      />
+
+      <VersionHistoryDialog
+        postId={post.id}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        beforeRestore={saveBeforeRevision}
+        onRestored={handleRevisionApplied}
+      />
+
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -720,5 +766,24 @@ function PostEditor({ id }: { id: string | undefined }) {
         loading={deleting}
       />
     </div>
+  )
+}
+
+function PostOrigin({ trend }: { trend: NonNullable<ContentPost['trend']> }) {
+  if (trend.origin !== 'manual') {
+    return (
+      <Link to={`/trends?trend=${trend.id}`} className="font-medium text-signal underline">
+        {trend.title}
+      </Link>
+    )
+  }
+
+  const href = safeUrl(trend.source_url)
+  if (!href) return <>your own idea</>
+
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-signal underline">
+      {trend.title}
+    </a>
   )
 }

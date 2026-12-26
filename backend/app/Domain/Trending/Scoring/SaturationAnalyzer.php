@@ -43,6 +43,7 @@ class SaturationAnalyzer
     private function siblingDensity(Trend $trend): float
     {
         $peers = Trend::query()
+            ->collected()
             ->active()
             ->whereKeyNot($trend->id)
             ->where('first_seen_at', '>=', now()->subDays($this->windowDays))
@@ -63,6 +64,7 @@ class SaturationAnalyzer
     private function repetitionScore(Trend $trend): float
     {
         $avgItems = (float) \App\Models\Trend::query()
+            ->collected()
             ->active()
             ->where('first_seen_at', '>=', now()->subDays($this->windowDays))
             ->avg('item_count');
