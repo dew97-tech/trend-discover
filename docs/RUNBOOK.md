@@ -129,9 +129,21 @@ Then `php artisan trends:detect` to rebuild clusters with current logic.
 | Saturation sibling threshold | `SaturationAnalyzer` 0.45 | what counts as duplicate coverage |
 | Source filters (min points/stars/score, windows) | `sources.config` JSON | per-source quality bar |
 | Junk flag thresholds | `TrendClusterer::qualityFlags()` | star-farm detection sensitivity |
-| AI model | Settings UI (`system_settings.ai.model`) or `.env` `OPENCODE_GO_MODEL` | allowlist: mimo-v2.5 (default), deepseek-v4-flash, glm-5.3-flash |
+| AI provider, key and model | Settings, AI provider, or `.env` (`AI_PROVIDER`, `OPENAI_*`, `GEMINI_*`, `OPENCODE_GO_*`) | who writes; Settings wins and applies to the running worker at once |
 
-## 8b. OpenCode Go gateway notes
+## 8b. AI providers
+
+- **Check what is in use:** `php artisan ai:check-models` sends a small request to the active provider.
+- **Placeholder posts** (titles start with `[MOCK]`) mean there is no key for the active provider. The app
+  shows a warning bar with a link.
+- Keys saved in Settings are encrypted with `APP_KEY`. If that key changes, add them again.
+- **OpenAI and Gemini** get no temperature or effort setting, because newer models reject them. When a model
+  does not know `response_format` or the token limit, the request is repeated without it.
+- They have no backup models. When one is down, the job tries again and then reports the reason.
+- **Another service in the same format:** add an entry to `config/ai.php`, a class like `OpenAiProvider`, and a
+  line in `AIManager::DRIVERS`.
+
+### OpenCode Go
 
 - `OPENCODE_GO_BASE_URL` = **API root** (e.g. `https://opencode.ai/zen/go/v1`).
   The provider appends `/chat/completions`; pasting the full endpoint also works

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Source;
 use App\Models\SystemSetting;
+use App\Support\AiProviders;
 use App\Support\FocusTopics;
 use App\Support\WritingProfile;
 use Illuminate\Http\JsonResponse;
@@ -139,7 +140,7 @@ class SettingController extends Controller
         try {
             $response = Http::baseUrl($this->apiRoot())
                 ->timeout(10)
-                ->withToken((string) config('ai.providers.opencode_go.api_key'))
+                ->withToken((string) AiProviders::key(AiProviders::OPENCODE))
                 ->get('/models');
 
             $gatewayIds = collect($response->json('data', []))

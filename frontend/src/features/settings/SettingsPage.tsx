@@ -24,6 +24,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { NotificationsCard } from '../notifications/NotificationsCard'
+import { AiProviderCard } from './AiProviderCard'
 import { AppearanceCard } from './AppearanceCard'
 import { FocusCard } from './FocusCard'
 import { SourcesCard } from './SourcesCard'
@@ -114,18 +115,20 @@ const LIMIT_FIELDS: Array<{ key: string; label: string; help: string }> = [
 ]
 
 const SECTIONS = [
+  ['ai', 'AI provider'],
   ['voice', 'Writing style'],
   ['topics', 'Focus topics'],
   ['sources', 'Sources'],
   ['notifications', 'Notifications'],
   ['appearance', 'Appearance'],
   ['scoring', 'Trend scoring'],
-  ['model', 'AI model'],
+  ['model', 'OpenCode Go model'],
   ['backups', 'Backup models'],
   ['limits', 'Usage limits'],
 ] as const
 
 export function SettingsPage() {
+  const [provider, setProvider] = useState<string | null>(null)
   const [profile, setProfile] = useState<WritingProfile | null>(null)
   const [weights, setWeights] = useState<Weights>({})
   const [limits, setLimits] = useState<Record<string, number>>({})
@@ -173,9 +176,11 @@ export function SettingsPage() {
       .catch(() => null)
   }, [])
 
+  // Asks OpenCode Go over the network, so only when it is in use.
+  const hasBackups = provider === 'opencode_go'
   useEffect(() => {
-    void loadModels()
-  }, [loadModels])
+    if (hasBackups) void loadModels()
+  }, [hasBackups, loadModels])
 
   const weightSum = Object.entries(weights)
     .filter(([k]) => !k.includes('saturation'))
@@ -278,7 +283,7 @@ export function SettingsPage() {
 
       <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[180px_minmax(0,720px)]">
         <nav aria-label="Settings sections" className="sticky top-8 -ml-3 space-y-1 max-lg:hidden">
-          {SECTIONS.map(([id, label]) => (
+          {SECTIONS.filter(([id]) => hasBackups || (id !== 'model' && id !== 'backups')).map(([id, label]) => (
             <a
               key={id}
               href={`#${id}`}
@@ -290,6 +295,7 @@ export function SettingsPage() {
         </nav>
 
         <div className="space-y-6">
+      <AiProviderCard onActive={setProvider} />
       <WritingProfileCard saved={profile} />
       <FocusCard />
       <SourcesCard />
@@ -367,10 +373,12 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
+      {hasBackups ? (
+      <>
       <Card id="model" className="scroll-mt-20 p-5 lg:scroll-mt-8">
         <CardHeader className="px-0">
           <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
-            AI model
+            OpenCode Go model
             <HelpTip text="Requests walk the allowlist in fallback order when a model fails. Models marked offline are not served by the gateway right now and cannot be selected." />
           </h2>
         </CardHeader>
@@ -511,6 +519,9 @@ export function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      </>
+      ) : null}
 
       <Card id="limits" className="scroll-mt-20 p-5 lg:scroll-mt-8">
         <CardHeader className="px-0">

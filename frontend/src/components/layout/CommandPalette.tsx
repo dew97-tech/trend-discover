@@ -114,7 +114,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         label: 'Settings',
         group: 'Go to',
         icon: GearSixIcon,
-        keywords: 'models sources feeds topics theme colours notifications configuration',
+        keywords: 'ai api key openai gemini models sources feeds topics theme colours notifications configuration',
         run: () => navigate('/settings'),
       },
       {

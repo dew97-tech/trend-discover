@@ -30,7 +30,8 @@ function backend(overrides: Record<string, unknown> = {}) {
   return serve({
     'GET /auth/me': { data: owner, expires_at: inAnHour() },
     'GET /auth/registration': { open: false },
-    'GET /system/status': { scheduler: { running: true }, worker: { running: true }, waiting_jobs: 0 },
+    'GET /system/status': { scheduler: { running: true }, worker: { running: true }, ai: { connected: true }, waiting_jobs: 0 },
+    'GET /settings/ai': { active: 'opencode_go', connected: true, providers: [{ id: 'opencode_go', label: 'OpenCode Go', key_page: 'https://opencode.ai', key_source: 'env', model: 'a', pick_model: false }] },
     'GET /notifications': { unread: 0, data: [] },
     'GET /dashboard': {
       new_trends: 30, high_potential: 4, generated_posts: 11, published: 2, queue_count: 1, failed_jobs_24h: 2,
@@ -435,6 +436,16 @@ describe('settings', () => {
     expect(calls.filter((call) => call.method === 'PATCH').map((call) => Object.keys(call.body as object)[0])).toEqual(['writing_profile', 'weights', 'limits', 'model', 'auto_discover'])
     await user.click(screen.getByRole('button', { name: 'Refresh now' }))
     expect(await screen.findByText('Could not queue the model refresh.')).toBeInTheDocument()
+  })
+})
+
+describe('settings with another provider', () => {
+  it('hides what only OpenCode Go has and does not ask it for models', async () => {
+    const calls = backend({ 'GET /settings/ai': { active: 'openai', connected: true, providers: [{ id: 'openai', label: 'OpenAI', key_page: 'https://a.test', key_source: 'settings', model: 'gpt-6-luna', pick_model: true }] }, 'GET /settings/ai/openai/models': { models: ['gpt-6-luna'], suggested: 'gpt-6-luna' } })
+    open('/settings')
+    expect(await screen.findByRole('button', { name: 'Test again' })).toBeInTheDocument()
+    expect(screen.queryByText('AI backup models')).not.toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/settings/models')).toBe(false)
   })
 })
 

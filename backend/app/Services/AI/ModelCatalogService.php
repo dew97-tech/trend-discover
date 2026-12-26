@@ -3,6 +3,7 @@
 namespace App\Services\AI;
 
 use App\Models\SystemSetting;
+use App\Support\AiProviders;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -41,7 +42,7 @@ class ModelCatalogService
             try {
                 $response = Http::baseUrl(self::apiRoot())
                     ->timeout(15)
-                    ->withToken((string) config('ai.providers.opencode_go.api_key'))
+                    ->withToken((string) AiProviders::key(AiProviders::OPENCODE))
                     ->get('/models');
 
                 if ($response->failed()) {
@@ -173,7 +174,7 @@ class ModelCatalogService
         try {
             $response = Http::baseUrl(self::apiRoot())
                 ->timeout(60)
-                ->withToken((string) config('ai.providers.opencode_go.api_key'))
+                ->withToken((string) AiProviders::key(AiProviders::OPENCODE))
                 ->withHeaders(['x-opencode-session' => self::sessionId()])
                 ->post('/chat/completions', $body);
         } catch (\Throwable $e) {

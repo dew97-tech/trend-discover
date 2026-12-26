@@ -27,7 +27,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | Database | MySQL 8.0.46 local | DB `trend_discover`, least-privilege user `trend_app` |
 | Queue | Laravel **database queue driver** | No Redis dependency |
 | Auth | Sanctum: HttpOnly session cookie for the SPA, bearer tokens for other clients, **hard 60-min expiry** | First account owns the workspace; `AUTH_ALLOW_REGISTRATION` opens it to more (D29) |
-| AI layer | `AIProvider` interface → `OpenCodeGoProvider` + `MockProvider` | Phase 5 |
+| AI layer | `AIProvider` interface → `OpenCodeGoProvider`, `OpenAiProvider`, `GeminiProvider`, `MockProvider` | Phase 5, D36 |
 | Images | ray.so-style local snippet renderer + AI-generated prompts | Phase 6; no paid image API |
 | Dev monitoring | Laravel Debugbar v4 (`--dev`) | Verified on every API call incl. JSON |
 | Prod monitoring (future) | Laravel Pulse + `job_runs` + slow-query log | Low-cost path |
@@ -73,6 +73,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | D33 | The server opens pasted addresses only through `SafeHttp` | It refuses private networks, checks every redirect and pins the connection to the checked address. RSS collection uses it too |
 | D34 | Focus topics, technologies and feeds live in the database | Seeders only add what is missing, so seeding again never undoes a choice made in Settings. `config/trending.php` holds the defaults |
 | D35 | The calendar plans, it does not publish | A day is a date without a time. Publishing stays a human step |
+| D36 | OpenAI and Gemini share one client | Both speak OpenAI's chat completions format, so `ChatCompletionsProvider` serves both, and another such service needs an entry in `config/ai.php` and a small class. Models are read from the account and tested before a switch, never listed in code |
 
 ## 4. Progress Status
 
@@ -98,6 +99,7 @@ combined with high saturation must rank BELOW moderate popularity with high nove
 | Q1 | Quality of life: writing style, versions, status warning, undo, search, one-command start (`docs/IDEAS.md`) | ✅ complete |
 | Q2 | Own ideas and links, feeds and topics in Settings, calendar, notifications, bulk actions, themes (D32 to D35) | ✅ complete |
 | Q3 | Tests for every job, command, collector, the AI provider and all screens | ✅ complete |
+| Q4 | Choose OpenAI, Gemini or OpenCode Go in Settings (D36) | ✅ complete |
 | P13 | Publishing channel abstraction + settings toggles (optional) | ⬜ next |
 | P14 | Query profiling pass | ⬜ |
 

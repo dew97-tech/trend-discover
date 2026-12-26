@@ -48,7 +48,7 @@ Most trend feeds rank by popularity, so you mostly see what is already everywher
 - **Pipeline** - one daily run: collect, cluster, score and clean up.
 - **On demand** - run any stage manually from the CLI or the Automation screen.
 - **Monitor** - every run with duration, failures and per-run logs.
-- **Models** - auto-discovers the fastest working AI models and falls back on failure.
+- **AI provider** - use OpenAI, Google Gemini or OpenCode Go, and switch in Settings. OpenCode Go also finds backup models by itself.
 - **Settings** - topics, sources, weights, usage limits and themes, applied without a redeploy.
 
 ## Inside the app
@@ -69,7 +69,7 @@ Pipeline: `collect -> cluster -> score -> cleanup`, once a day or on demand. Pos
 
 - Backend: Laravel 13 API, MySQL 8, database queue and scheduler. No Redis required.
 - Frontend: React 19 + Vite + Tailwind v4 single-page app. The design system is documented in frontend/DESIGN.md.
-- AI: a provider abstraction with automatic model discovery and fallback, so a changing model roster does not break generation.
+- AI: one small provider interface. Models are read from the provider, so new ones appear without a code change.
 
 ## Adapt it to other domains
 
@@ -93,7 +93,7 @@ cd backend
 composer install
 cp .env.example .env
 php artisan key:generate
-# set DB_* and the AI gateway values (OPENCODE_GO_API_KEY, OPENCODE_GO_BASE_URL) in .env
+# set the DB_* values in .env
 php artisan migrate --seed
 php artisan storage:link   # makes uploaded images visible
 php artisan serve
@@ -108,6 +108,8 @@ npm run dev
 ```
 
 Open http://localhost:5173. The dev server proxies `/api` to `:8000`, and login sessions last 60 minutes.
+
+Then add an AI key in the app, under **Settings, AI provider**. Until you do, posts are placeholder text. If you prefer files, set `AI_PROVIDER` and the matching key in `backend/.env`; a choice made in Settings wins.
 
 The first account you register owns the workspace, then registration closes. To let more people sign up, set `AUTH_ALLOW_REGISTRATION=true` in `backend/.env`.
 
@@ -141,7 +143,7 @@ scripts/    start-stack.ps1 for local development
 - **Accounts** - every account shares one workspace, so registration closes after the first one.
 - **Limits** - sign-in is limited per account and per IP, and AI endpoints to 20 requests a minute. The daily AI budget covers every AI job.
 - **Addresses you paste** - links and feeds are opened by the server, so private and local network addresses are refused, including through redirects.
-- **Secrets** - the Telegram bot token is stored encrypted and never sent back to the browser.
+- **Secrets** - AI keys and the Telegram bot token are stored encrypted and never sent back to the browser.
 - **Untrusted content** - feed and AI links are only ever rendered as http(s), and the built app ships a Content Security Policy.
 
 Before exposing the app beyond your machine: set `APP_DEBUG=false`, serve over HTTPS with `SESSION_SECURE_COOKIE=true`, set `FRONTEND_URL` and `TRUSTED_PROXIES`, build the frontend with `VITE_ASSET_ORIGIN` set to the API origin, and send `X-Frame-Options: DENY` with the static files.

@@ -2,6 +2,7 @@
 
 namespace App\Services\AI;
 
+use App\Support\AiProviders;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -217,7 +218,7 @@ final class OpenCodeGoProvider implements AIProvider
     {
         return Http::baseUrl($this->apiRoot())
             ->timeout((int) config('ai.providers.opencode_go.timeout'))
-            ->withToken((string) config('ai.providers.opencode_go.api_key'))
+            ->withToken((string) AiProviders::key(AiProviders::OPENCODE))
             ->withHeaders(['x-opencode-session' => ModelCatalogService::sessionId()])
             ->retry(
                 (int) config('ai.providers.opencode_go.max_retries'),
@@ -237,40 +238,16 @@ final class OpenCodeGoProvider implements AIProvider
         return ModelCatalogService::apiRoot();
     }
 
-    /**
-     * Models often wrap JSON in markdown fences or prepend prose.
-     */
     private function decodeJson(string $raw): array
     {
-        $direct = json_decode($raw, true);
+        $data = JsonAnswer::decode($raw);
 
-        if (is_array($direct)) {
-            return $direct;
+        if ($data === null) {
+            Log::warning('OpenCode Go non-JSON content', ['preview' => str($raw)->limit(300)]);
+
+            throw new \RuntimeException('OpenCode Go returned non-JSON content: '.str($raw)->limit(180));
         }
 
-        if (preg_match('/```(?:json)?\s*(.+?)\s*```/s', $raw, $fence)) {
-            $fenced = json_decode($fence[1], true);
-
-            if (is_array($fenced)) {
-                return $fenced;
-            }
-        }
-
-        $start = strpos($raw, '{');
-        $end = strrpos($raw, '}');
-
-        if ($start !== false && $end !== false && $end > $start) {
-            $extracted = json_decode(substr($raw, $start, $end - $start + 1), true);
-
-            if (is_array($extracted)) {
-                return $extracted;
-            }
-        }
-
-        Log::warning('OpenCode Go non-JSON content', ['preview' => str($raw)->limit(300)]);
-
-        throw new \RuntimeException(
-            'OpenCode Go returned non-JSON content: '.str($raw)->limit(180),
-        );
+        return $data;
     }
 }

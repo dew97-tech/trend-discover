@@ -25,7 +25,7 @@ Check these in `backend/.env` once:
 | Key | Why |
 |---|---|
 | `DB_*` | MySQL 8 local connection (`trend_discover` / `trend_app`) |
-| `OPENCODE_GO_API_KEY` | AI provider for research, posts, hashtags, quality gate |
+| `AI_PROVIDER` and its key | Optional. Easier in Settings, AI provider, which wins |
 | `OPENCODE_GO_MODEL` | default `mimo-v2.5`; fallbacks are auto-discovered |
 | `LOG_CHANNEL=stack`, `LOG_LEVEL=debug` | normal Laravel logging |
 | `LOG_JOBS_DIR=logs/jobs`, `LOG_JOBS_MAX_FILES=30` | optional per-job log overrides |

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\AI\ModelCatalogService;
+use App\Support\AiProviders;
 use Illuminate\Console\Command;
 
 class RefreshAiModelsCommand extends Command
@@ -13,6 +14,13 @@ class RefreshAiModelsCommand extends Command
 
     public function handle(ModelCatalogService $catalog): int
     {
+        // Runs every night, and only OpenCode Go needs backup models.
+        if (AiProviders::active() !== AiProviders::OPENCODE) {
+            $this->info('Skipped: '.AiProviders::label(AiProviders::active()).' is in use, not OpenCode Go.');
+
+            return self::SUCCESS;
+        }
+
         $this->line('Fetching live model roster from the gateway…');
 
         $roster = $catalog->roster();

@@ -6,14 +6,17 @@ return [
     |--------------------------------------------------------------------------
     | Default AI provider
     |--------------------------------------------------------------------------
-    | 'opencode_go' or 'mock'. If the OpenCode Go key is missing at runtime,
-    | the manager falls back to 'mock' automatically (with a log warning).
+    | 'opencode_go', 'openai', 'gemini' or 'mock'. A choice made in Settings
+    | wins. Without a key for the chosen one, 'mock' answers.
     */
     'default_provider' => env('AI_PROVIDER', 'opencode_go'),
 
     'providers' => [
 
         'opencode_go' => [
+            'label' => 'OpenCode Go',
+            'key_page' => 'https://opencode.ai',
+
             // API root — the provider appends /chat/completions. Pasting the
             // full endpoint also works (defensively normalized).
             'base_url' => env('OPENCODE_GO_BASE_URL', 'https://opencode.ai/zen/go/v1'),
@@ -88,6 +91,38 @@ return [
                 'deepseek-v4-flash',
                 'glm-5.3-flash',
             ],
+        ],
+
+        /*
+        | Services that speak OpenAI's chat completions format. Models are read
+        | from the service, so none are listed here. `models_suggest` marks the
+        | small, fast family that is preselected.
+        */
+        'openai' => [
+            'label' => 'OpenAI',
+            'key_page' => 'https://platform.openai.com/api-keys',
+            // Change it only for a company proxy that speaks the same format.
+            'base_url' => env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
+            'api_key' => env('OPENAI_API_KEY'),
+            'model' => env('OPENAI_MODEL'),
+            'max_tokens_field' => 'max_completion_tokens',
+            'max_output' => 16384,
+            'models_include' => '/^(gpt-|o\d|chatgpt-|ft:gpt-)/',
+            'models_exclude' => '/embedding|audio|realtime|transcribe|tts|image|search|codex|instruct|moderation|-pro(-|$)/',
+            'models_suggest' => '/-(luna|mini)$/',
+        ],
+
+        'gemini' => [
+            'label' => 'Google Gemini',
+            'key_page' => 'https://aistudio.google.com/apikey',
+            'base_url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
+            'api_key' => env('GEMINI_API_KEY'),
+            'model' => env('GEMINI_MODEL'),
+            'max_tokens_field' => 'max_tokens',
+            'max_output' => 16384,
+            'models_include' => '/^gemini-/',
+            'models_exclude' => '/embedding|image|tts|live|audio|robotics|computer-use/',
+            'models_suggest' => '/^gemini-[\d.]+-flash$/',
         ],
     ],
 

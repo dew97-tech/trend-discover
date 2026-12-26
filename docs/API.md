@@ -170,7 +170,8 @@ Changes what stories are matched against, then matches existing trends again.
 ### `GET /system/status` 🔒
 ```json
 { "scheduler": {"running": true, "last_seen_at": "…"},
-  "worker": {"running": false, "last_seen_at": null}, "waiting_jobs": 3 }
+  "worker": {"running": false, "last_seen_at": null}, "ai": {"connected": true},
+  "waiting_jobs": 3 }
 ```
 
 ## Post schedules
@@ -232,7 +233,17 @@ Weights, limits, active model, `auto_discover`, `auto_models`, `models_refreshed
 Accepts `weights`, `limits`, `model` (allowlist ∪ auto-discovered ids), `auto_discover` (boolean),
 `writing_profile` and `focus`. Changing `focus` scores every trend again.
 
-### `GET /settings/models` 🔒
+### `GET /settings/ai` 🔒
+`{ active, connected, providers: [{ id, label, key_page, key_source, model, pick_model }] }`. `key_source` is
+`settings`, `env` or null. Keys are never returned. The write endpoints below answer with the same shape, and
+with **422** and a `message` that can be shown when the provider refuses.
+### `PUT /settings/ai/{provider}/key` 🔒 — `{ key }`, saved only if the provider accepts it · `DELETE` removes it
+OpenCode Go keys are saved as they are and checked by `activate`.
+### `GET /settings/ai/{provider}/models` 🔒 — `{ models[], suggested }`, for `openai` and `gemini`
+### `POST /settings/ai/{provider}/activate` 🔒 — `{ model }`, none for `opencode_go`
+Sends one small request, then switches. Nothing changes when it fails.
+
+### `GET /settings/models` 🔒 — OpenCode Go only
 Merged catalogue with live status:
 ```json
 { "models": [
