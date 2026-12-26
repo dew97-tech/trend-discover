@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\SystemSetting;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
 /**
@@ -69,6 +70,11 @@ final class AiProviders
         }
 
         SystemSetting::put(self::KEYS, $keys, group: 'ai');
+
+        if ($id === self::OPENCODE) {
+            // Read without a key, or with the old one.
+            Cache::forget('ai.gateway_roster');
+        }
     }
 
     private static function savedKey(string $id): ?string

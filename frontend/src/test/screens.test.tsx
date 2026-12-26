@@ -439,7 +439,8 @@ describe('choosing the AI', () => {
     await user.click(screen.getByRole('button', { name: 'Test and use OpenAI' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('out of credit')
     await user.click(screen.getByRole('button', { name: 'Test and use OpenAI' }))
-    expect(await screen.findByRole('button', { name: 'In use' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Test again' })).toBeEnabled()
+    expect(screen.getByText(/New posts are written with it/)).toBeInTheDocument()
     expect(calls.at(-1)?.path).toContain('/settings/ai/openai')
     expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({ model: 'gpt-6-luna' })
     expect(onActive).toHaveBeenLastCalledWith('openai')
@@ -457,6 +458,8 @@ describe('choosing the AI', () => {
     // The model in use stays visible although the account no longer lists it.
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent('gpt-6-luna'))
     await user.click(screen.getByRole('button', { name: 'Remove key' }))
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove key' }))
     expect(await screen.findByText('OpenAI key removed.')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: /OpenCode Go/ }))
     expect(screen.getByText('backend/.env')).toBeInTheDocument()
@@ -464,7 +467,7 @@ describe('choosing the AI', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await user.click(screen.getByRole('button', { name: 'Test and use OpenCode Go' }))
     await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'POST', body: {} }))
-    expect(await screen.findByRole('button', { name: 'In use' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Test again' })).toBeInTheDocument()
   })
 
   it('stays on the chosen provider when settings arrive again', async () => {
@@ -483,6 +486,26 @@ describe('choosing the AI', () => {
     })
     expect(loads).toBe(2)
     expect(screen.getByLabelText('OpenAI API key')).toBeInTheDocument()
+  })
+
+  it('reads the models again after a rejected key is replaced', async () => {
+    let good = false
+    serve({
+      'GET /settings/ai': withKey,
+      'GET /settings/ai/openai/models': () => (good ? { models: ['gpt-6-luna'], suggested: 'gpt-6-luna' } : new Refusal(422, { message: 'OpenAI did not accept the API key.' })),
+      'PUT /settings/ai/openai/key': () => {
+        good = true
+
+        return withKey
+      },
+    })
+    const { user } = show(<AiProviderCard onActive={vi.fn()} />)
+    await user.click(await screen.findByRole('radio', { name: /OpenAI/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not accept')
+    await user.click(screen.getByRole('button', { name: 'Replace key' }))
+    await user.type(screen.getByLabelText('OpenAI API key'), 'sk-2{Enter}')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent('gpt-6-luna'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('explains models that could not be loaded, and a page that failed', async () => {

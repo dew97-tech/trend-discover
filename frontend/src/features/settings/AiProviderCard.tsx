@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Field } from '@/components/shared/Field'
 import { LoadFailed } from '@/components/shared/LoadFailed'
 import { api } from '@/lib/api'
@@ -58,7 +59,7 @@ export function AiProviderCard({ onActive }: Props) {
         setSettings(loaded)
         onActive(loaded.active)
         // A late answer must not move someone who has already chosen.
-        setChosenId((now) => now || loaded.active)
+        setChosenId((now) => now || (loaded.providers.find(({ id }) => id === loaded.active) ?? loaded.providers[0]).id)
       })
       .catch(() => setFailed(true))
   }
@@ -137,6 +138,9 @@ function ProviderPanel({
   const [model, setModel] = useState(provider.model ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState<'key' | 'use' | null>(null)
+  const [confirmForget, setConfirmForget] = useState(false)
+  /** Goes up when a key is saved, so the models are read again with it. */
+  const [keyVersion, setKeyVersion] = useState(0)
   const inUse = active && hasKey && (!provider.pick_model || model === provider.model)
 
   useEffect(() => {
@@ -155,7 +159,7 @@ function ProviderPanel({
     return () => {
       current = false
     }
-  }, [path, hasKey, provider.key_source, provider.pick_model, provider.model])
+  }, [path, hasKey, keyVersion, provider.pick_model, provider.model])
 
   async function run(name: 'key' | 'use', action: () => Promise<AiSettings>, done: string) {
     setBusy(name)
@@ -180,6 +184,7 @@ function ProviderPanel({
     if (saved) {
       setKey('')
       setEditing(false)
+      setKeyVersion((now) => now + 1)
     }
   }
 
@@ -190,7 +195,10 @@ function ProviderPanel({
       `${provider.label} answered and is now in use.`,
     )
 
-  const forget = () => run('key', () => api(`${path}/key`, { method: 'DELETE' }), `${provider.label} key removed.`)
+  async function forget() {
+    await run('key', () => api(`${path}/key`, { method: 'DELETE' }), `${provider.label} key removed.`)
+    setConfirmForget(false)
+  }
 
   return (
     <div className="space-y-5 border-t border-border pt-5">
@@ -250,7 +258,7 @@ function ProviderPanel({
             {provider.key_source === 'env' ? 'Use another key' : 'Replace key'}
           </Button>
           {provider.key_source === 'settings' ? (
-            <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={busy !== null} onClick={() => void forget()}>
+            <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={busy !== null} onClick={() => setConfirmForget(true)}>
               Remove key
             </Button>
           ) : null}
@@ -283,15 +291,30 @@ function ProviderPanel({
 
       {hasKey ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm" onClick={() => void use()} disabled={busy !== null || inUse || (provider.pick_model && !model)}>
+          <Button
+            size="sm"
+            variant={inUse ? 'outline' : 'default'}
+            onClick={() => void use()}
+            disabled={busy !== null || (provider.pick_model && !model)}
+          >
             {busy === 'use' ? <CircleNotchIcon className="animate-spin" /> : null}
-            {busy === 'use' ? `Asking ${provider.label}` : inUse ? 'In use' : `Test and use ${provider.label}`}
+            {busy === 'use' ? `Asking ${provider.label}` : inUse ? 'Test again' : `Test and use ${provider.label}`}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {inUse ? 'New posts are written with it.' : 'Sends one tiny request first. Nothing changes if it fails.'}
+            {inUse ? 'In use. New posts are written with it.' : 'Sends one tiny request first. Nothing changes if it fails.'}
           </p>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmForget}
+        onOpenChange={setConfirmForget}
+        title={`Remove the ${provider.label} key?`}
+        description={`${active ? 'New posts will be placeholders until you add a key or choose another provider. ' : ''}To use it again you need to paste a key, and most providers show each key only once.`}
+        confirmLabel="Remove key"
+        onConfirm={() => void forget()}
+        loading={busy === 'key'}
+      />
     </div>
   )
 }

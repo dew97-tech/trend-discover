@@ -6,6 +6,7 @@ use App\Exceptions\AiUnavailable;
 use App\Support\AiProviders;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
@@ -21,7 +22,7 @@ abstract class ChatCompletionsProvider implements AIProvider
 
     public function __construct(
         private readonly ?string $model = null,
-        private readonly int $timeout = 180,
+        private readonly int $timeout = 150,
         private readonly int $attempts = 2,
     ) {}
 
@@ -43,21 +44,28 @@ abstract class ChatCompletionsProvider implements AIProvider
         ];
 
         $started = now()->getTimestampMs();
-        $response = $this->send(fn (PendingRequest $http) => $http->post('/chat/completions', $body));
+        $optional = ['response_format', (string) $this->config('max_tokens_field')];
 
-        // A model that does not know an optional field names it in the error.
-        foreach (['response_format', (string) $this->config('max_tokens_field')] as $field) {
-            if ($response->status() === 400 && str_contains($this->reason($response), $field)) {
-                unset($body[$field]);
-                $response = $this->send(fn (PendingRequest $http) => $http->post('/chat/completions', $body));
+        do {
+            $response = $this->send(fn (PendingRequest $http) => $http->post('/chat/completions', $body));
+            // A model that does not know an optional field names it in the error.
+            $unknown = $response->status() !== 400 ? null : collect($optional)
+                ->first(fn (string $field) => isset($body[$field]) && str_contains($this->reason($response), $field));
+
+            if ($unknown !== null) {
+                unset($body[$unknown]);
             }
-        }
+        } while ($unknown !== null);
 
         if ($response->failed()) {
             throw $this->explain($response, $model);
         }
 
         $content = (string) $response->json('choices.0.message.content');
+
+        if ($response->json('choices.0.finish_reason') === 'length') {
+            throw new AiUnavailable("{$model} ran out of room before it finished. Choose a smaller, faster model in Settings.");
+        }
 
         if (trim($content) === '') {
             throw new AiUnavailable("{$model} sent an empty answer. Try again, or choose another model in Settings.");
@@ -118,14 +126,23 @@ abstract class ChatCompletionsProvider implements AIProvider
         $http = Http::baseUrl((string) $this->config('base_url'))
             ->withToken($key ?? (string) AiProviders::key(static::ID))
             ->timeout($this->timeout)
-            ->retry($this->attempts, 1500, throw: false, when: fn ($e, $request) => $e instanceof ConnectionException
-                || in_array($e?->response?->status(), self::RETRY_STATUSES, true));
+            // Not after a timeout: the answer may still be written, and billed.
+            ->retry($this->attempts, 1500, throw: false, when: fn (\Throwable $e) => $e instanceof ConnectionException
+                ? ! $this->timedOut($e)
+                : $e instanceof RequestException && in_array($e->response->status(), self::RETRY_STATUSES, true));
 
         try {
             return $request($http);
-        } catch (ConnectionException) {
-            throw new AiUnavailable("{$this->label()} could not be reached. Check your connection and try again.");
+        } catch (ConnectionException $e) {
+            throw new AiUnavailable($this->timedOut($e)
+                ? "{$this->label()} took too long to answer. Try again, or choose a faster model in Settings."
+                : "{$this->label()} could not be reached. Check your connection and try again.");
         }
+    }
+
+    private function timedOut(ConnectionException $e): bool
+    {
+        return str_contains($e->getMessage(), 'cURL error 28') || str_contains($e->getMessage(), 'timed out');
     }
 
     private function explain(Response $response, ?string $model = null): AiUnavailable

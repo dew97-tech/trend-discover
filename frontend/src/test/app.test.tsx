@@ -439,6 +439,16 @@ describe('settings', () => {
   })
 })
 
+describe('settings with another provider', () => {
+  it('hides what only OpenCode Go has and does not ask it for models', async () => {
+    const calls = backend({ 'GET /settings/ai': { active: 'openai', connected: true, providers: [{ id: 'openai', label: 'OpenAI', key_page: 'https://a.test', key_source: 'settings', model: 'gpt-6-luna', pick_model: true }] }, 'GET /settings/ai/openai/models': { models: ['gpt-6-luna'], suggested: 'gpt-6-luna' } })
+    open('/settings')
+    expect(await screen.findByRole('button', { name: 'Test again' })).toBeInTheDocument()
+    expect(screen.queryByText('AI backup models')).not.toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/settings/models')).toBe(false)
+  })
+})
+
 describe('getting around', () => {
   it('finds pages, posts and trends from the keyboard', async () => {
     backend()

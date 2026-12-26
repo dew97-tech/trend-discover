@@ -176,12 +176,11 @@ export function SettingsPage() {
       .catch(() => null)
   }, [])
 
-  useEffect(() => {
-    void loadModels()
-  }, [loadModels])
-
-  // Only OpenCode Go rotates its models, so only it needs backups.
+  // Asks OpenCode Go over the network, so only when it is in use.
   const hasBackups = provider === 'opencode_go'
+  useEffect(() => {
+    if (hasBackups) void loadModels()
+  }, [hasBackups, loadModels])
 
   const weightSum = Object.entries(weights)
     .filter(([k]) => !k.includes('saturation'))

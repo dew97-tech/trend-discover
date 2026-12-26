@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\AI\AIManager;
 use App\Services\AI\GeminiProvider;
 use App\Services\AI\MockProvider;
+use App\Services\AI\ModelCatalogService;
 use App\Services\AI\OpenAiProvider;
 use App\Services\AI\OpenCodeGoProvider;
 use App\Services\AI\PostGenerationService;
@@ -202,8 +203,8 @@ class AiProviderSwitchTest extends TestCase
     {
         $this->connect();
         $this->fake(Http::sequence()
-            ->push(['error' => ['message' => "Unsupported parameter: 'response_format'"]], 400)
             ->push(['error' => ['message' => "Unsupported parameter: 'max_completion_tokens'"]], 400)
+            ->push(['error' => ['message' => "Unsupported parameter: 'response_format'"]], 400)
             ->push($this->answer()));
 
         $this->assertSame(['ok' => true], app(AIManager::class)->provider()->complete('s', 'u')->data);
@@ -217,6 +218,8 @@ class AiProviderSwitchTest extends TestCase
             'their problem' => [fn () => Http::response('', 503), 'has a problem right now (503)'],
             'refused' => [fn () => Http::response(['error' => ['message' => 'Too long']], 400), 'refused the request (400): Too long'],
             'offline' => [fn () => fn () => throw new ConnectionException('cURL error 6'), 'could not be reached'],
+            'too slow' => [fn () => fn () => throw new ConnectionException('cURL error 28: Operation timed out'), 'took too long'],
+            'cut off' => [fn () => Http::response(['choices' => [['message' => ['content' => '{"a":'], 'finish_reason' => 'length']]]), 'ran out of room'],
             'empty' => [fn () => Http::response(['choices' => [['message' => ['content' => null]]]]), 'sent an empty answer'],
             'not JSON' => [fn () => Http::response(['choices' => [['message' => ['content' => 'Sorry']]]]), 'expected format'],
         ];
@@ -242,6 +245,36 @@ class AiProviderSwitchTest extends TestCase
         SystemSetting::put('ai.models', []);
         $this->expectExceptionMessage('No OpenAI model is chosen');
         app(AIManager::class)->provider()->complete('s', 'u');
+    }
+
+    public function test_a_slow_answer_is_not_paid_for_twice_but_a_lost_connection_is_retried(): void
+    {
+        $this->connect();
+
+        foreach (['cURL error 28: Operation timed out' => 1, 'cURL error 7: Failed to connect' => 2] as $error => $attempts) {
+            $sent = 0;
+            $this->fake(function () use ($error, &$sent) {
+                $sent++;
+                throw new ConnectionException($error);
+            });
+            try {
+                app(AIManager::class)->provider()->complete('s', 'u');
+                $this->fail('No error.');
+            } catch (AiUnavailable) {
+            }
+            $this->assertSame($attempts, $sent, $error);
+        }
+    }
+
+    public function test_a_new_opencode_key_forgets_the_model_list_read_without_it(): void
+    {
+        $catalog = app(ModelCatalogService::class);
+        $this->fake(modelsStatus: 401);
+        $this->assertSame([], $catalog->roster());
+
+        $this->fake(models: ['qwen4-mini']);
+        $this->putJson('/api/settings/ai/opencode_go/key', ['key' => 'go-key'])->assertOk();
+        $this->assertSame(['qwen4-mini'], $catalog->roster());
     }
 
     // ── Commands ────────────────────────────────────────────────────
