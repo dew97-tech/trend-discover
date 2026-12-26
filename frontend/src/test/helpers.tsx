@@ -42,7 +42,7 @@ export function serve(routes: Record<string, Answer>): Call[] {
       const key = `${call.method} ${path.split('?')[0]}`
       if (!(key in routes)) throw new Error(`Unexpected request: ${key}`)
       const answer = routes[key]
-      const result = typeof answer === 'function' ? answer(call) : answer
+      const result = await (typeof answer === 'function' ? answer(call) : answer)
       const [status, body] = result instanceof Refusal ? [result.status, result.body] : [200, result]
 
       return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })

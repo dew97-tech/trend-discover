@@ -30,7 +30,8 @@ function backend(overrides: Record<string, unknown> = {}) {
   return serve({
     'GET /auth/me': { data: owner, expires_at: inAnHour() },
     'GET /auth/registration': { open: false },
-    'GET /system/status': { scheduler: { running: true }, worker: { running: true }, waiting_jobs: 0 },
+    'GET /system/status': { scheduler: { running: true }, worker: { running: true }, ai: { connected: true }, waiting_jobs: 0 },
+    'GET /settings/ai': { active: 'opencode_go', connected: true, providers: [{ id: 'opencode_go', label: 'OpenCode Go', key_page: 'https://opencode.ai', key_source: 'env', model: 'a', pick_model: false }] },
     'GET /notifications': { unread: 0, data: [] },
     'GET /dashboard': {
       new_trends: 30, high_potential: 4, generated_posts: 11, published: 2, queue_count: 1, failed_jobs_24h: 2,

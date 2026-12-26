@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AiProviderController;
 use App\Http\Controllers\Api\CalendarController;
 use App\Http\Controllers\Api\ContentImageController;
 use App\Http\Controllers\Api\DashboardController;
@@ -59,6 +60,11 @@ Route::middleware(['auth:sanctum', EnforceSessionExpiry::class])->group(function
 
     Route::get('/settings', [SettingController::class, 'index']);
     Route::patch('/settings', [SettingController::class, 'update']);
+    Route::get('/settings/ai', [AiProviderController::class, 'index']);
+    Route::put('/settings/ai/{provider}/key', [AiProviderController::class, 'saveKey'])->middleware('throttle:ai');
+    Route::delete('/settings/ai/{provider}/key', [AiProviderController::class, 'forgetKey']);
+    Route::get('/settings/ai/{provider}/models', [AiProviderController::class, 'models'])->middleware('throttle:ai');
+    Route::post('/settings/ai/{provider}/activate', [AiProviderController::class, 'activate'])->middleware('throttle:ai');
     Route::get('/settings/models', [SettingController::class, 'models']);
     Route::post('/settings/models/refresh', [SettingController::class, 'refreshModels'])->middleware('throttle:ai');
 

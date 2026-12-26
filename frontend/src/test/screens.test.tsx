@@ -1,5 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
-import { fireEvent } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemStatusBanner } from '@/components/layout/SystemStatusBanner'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
@@ -8,6 +7,7 @@ import { LibraryPage } from '@/features/library/LibraryPage'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { NotificationsCard } from '@/features/notifications/NotificationsCard'
 import { useNotices } from '@/features/notifications/use-notices'
+import { AiProviderCard } from '@/features/settings/AiProviderCard'
 import { AppearanceCard } from '@/features/settings/AppearanceCard'
 import { FocusCard } from '@/features/settings/FocusCard'
 import { SourcesCard } from '@/features/settings/SourcesCard'
@@ -404,6 +404,107 @@ describe('settings', () => {
   })
 })
 
+describe('choosing the AI', () => {
+  const provider = (id: string, label: string, extra = {}) => ({
+    id, label, key_page: `https://${id}.test/keys`, key_source: null, model: null, pick_model: id !== 'opencode_go', ...extra,
+  })
+  const start = { active: 'opencode_go', connected: false, providers: [provider('opencode_go', 'OpenCode Go', { model: 'a' }), provider('openai', 'OpenAI')] }
+  const withKey = { ...start, providers: [start.providers[0], provider('openai', 'OpenAI', { key_source: 'settings' })] }
+  const inUse = { active: 'openai', connected: true, providers: [start.providers[0], provider('openai', 'OpenAI', { key_source: 'settings', model: 'gpt-6-luna' })] }
+
+  it('adds a key, tests the suggested model and switches', async () => {
+    let keyTries = 0
+    let useTries = 0
+    const calls = serve({
+      'GET /settings/ai': start,
+      'PUT /settings/ai/openai/key': () => (++keyTries === 1 ? new Refusal(422, { message: 'OpenAI did not accept the API key.' }) : withKey),
+      'GET /settings/ai/openai/models': { models: ['gpt-6.3-astra', 'gpt-6-luna'], suggested: 'gpt-6-luna' },
+      'POST /settings/ai/openai/activate': () => (++useTries === 1 ? new Refusal(422, { message: 'Your account may be out of credit.' }) : inUse),
+    })
+    const onActive = vi.fn()
+    const { user } = show(<AiProviderCard onActive={onActive} />)
+
+    await user.click(await screen.findByRole('radio', { name: /OpenAI/ }))
+    expect(screen.getByRole('link', { name: 'Get a key' })).toHaveAttribute('href', 'https://openai.test/keys')
+    await user.type(screen.getByLabelText('OpenAI API key'), 'sk-1')
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not accept')
+    expect(screen.getByLabelText('OpenAI API key')).toHaveValue('sk-1')
+
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+    expect(await screen.findByText('Key saved')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent('gpt-6-luna'))
+
+    await user.click(screen.getByRole('button', { name: 'Test and use OpenAI' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('out of credit')
+    await user.click(screen.getByRole('button', { name: 'Test and use OpenAI' }))
+    expect(await screen.findByRole('button', { name: 'In use' })).toBeDisabled()
+    expect(calls.at(-1)?.path).toContain('/settings/ai/openai')
+    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({ model: 'gpt-6-luna' })
+    expect(onActive).toHaveBeenLastCalledWith('openai')
+  })
+
+  it('goes back to OpenCode Go with the key from .env', async () => {
+    const env = { ...inUse, providers: [provider('opencode_go', 'OpenCode Go', { key_source: 'env', model: 'a' }), inUse.providers[1]] }
+    const calls = serve({
+      'GET /settings/ai': env,
+      'GET /settings/ai/openai/models': { models: [], suggested: null },
+      'POST /settings/ai/opencode_go/activate': { ...env, active: 'opencode_go' },
+      'DELETE /settings/ai/openai/key': env,
+    })
+    const { user } = show(<AiProviderCard onActive={vi.fn()} />)
+    // The model in use stays visible although the account no longer lists it.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent('gpt-6-luna'))
+    await user.click(screen.getByRole('button', { name: 'Remove key' }))
+    expect(await screen.findByText('OpenAI key removed.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /OpenCode Go/ }))
+    expect(screen.getByText('backend/.env')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Use another key' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Test and use OpenCode Go' }))
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'POST', body: {} }))
+    expect(await screen.findByRole('button', { name: 'In use' })).toBeInTheDocument()
+  })
+
+  it('stays on the chosen provider when settings arrive again', async () => {
+    let answer = (_: unknown) => {}
+    let loads = 0
+    serve({ 'GET /settings/ai': () => (++loads === 1 ? start : new Promise((resolve) => (answer = resolve))) })
+    // As in development, where React loads everything twice.
+    configure({ reactStrictMode: true })
+    const { user } = show(<AiProviderCard onActive={vi.fn()} />)
+    configure({ reactStrictMode: false })
+    await user.click(await screen.findByRole('radio', { name: /OpenAI/ }))
+    await act(async () => {
+      answer(start)
+      // Long enough for the answer to be read and shown.
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    expect(loads).toBe(2)
+    expect(screen.getByLabelText('OpenAI API key')).toBeInTheDocument()
+  })
+
+  it('explains models that could not be loaded, and a page that failed', async () => {
+    let up = false
+    serve({ 'GET /settings/ai': () => (up ? inUse : new Refusal(500)), 'GET /settings/ai/openai/models': new Refusal(422, { message: 'OpenAI has a problem right now.' }) })
+    const { user } = show(<AiProviderCard onActive={vi.fn()} />)
+    up = true
+    await user.click(await screen.findByRole('button', { name: /try again/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('OpenAI has a problem right now.')
+  })
+
+  it('warns on every page while no AI is connected, until one is', async () => {
+    let connected = false
+    serve({ 'GET /system/status': () => ({ scheduler: { running: true }, worker: { running: true }, ai: { connected }, waiting_jobs: 0 }) })
+    show(<SystemStatusBanner />)
+    expect(await screen.findByRole('link', { name: 'Add an API key' })).toHaveAttribute('href', '/settings#ai')
+    connected = true
+    window.dispatchEvent(new Event('ai:changed'))
+    await waitFor(() => expect(screen.queryByText(/no AI is connected/)).not.toBeInTheDocument())
+  })
+})
+
 describe('warning when a program is not running', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
@@ -414,7 +515,7 @@ describe('warning when a program is not running', () => {
     [false, true, 'php artisan schedule:work'],
     [true, false, 'php artisan queue:work'],
   ])('scheduler %s, worker %s: %s', async (scheduler, worker, command) => {
-    serve({ 'GET /system/status': { scheduler: { running: scheduler }, worker: { running: worker }, waiting_jobs: 2 } })
+    serve({ 'GET /system/status': { scheduler: { running: scheduler }, worker: { running: worker }, ai: { connected: false }, waiting_jobs: 2 } })
     const { user } = show(<SystemStatusBanner />)
     expect(await screen.findByRole('button', { name: `Copy ${command}` })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Hide/ }))

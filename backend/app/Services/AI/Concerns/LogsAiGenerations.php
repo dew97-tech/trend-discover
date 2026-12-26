@@ -5,6 +5,7 @@ namespace App\Services\AI\Concerns;
 use App\Models\AiGeneration;
 use App\Services\AI\AIManager;
 use App\Services\AI\AiResponse;
+use App\Support\AiProviders;
 
 trait LogsAiGenerations
 {
@@ -65,10 +66,7 @@ trait LogsAiGenerations
                 'idempotency_key' => hash('sha256', "failed|{$kind}|".uniqid()),
                 'subject_type' => $postId !== null ? 'content_post' : ($trendId !== null ? 'trend' : null),
                 'subject_id' => $postId ?? $trendId,
-                'model' => (string) (
-                    \App\Models\SystemSetting::get('ai.model')
-                    ?? config('ai.providers.opencode_go.model')
-                ),
+                'model' => (string) AiProviders::model(AiProviders::active()),
                 'duration_ms' => max(0, $durationMs),
                 'status' => 'failed',
                 'error' => str($e->getMessage())->limit(500),

@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\SystemSetting;
+use App\Services\AI\AIManager;
 use App\Services\AI\ModelCatalogService;
+use App\Support\AiProviders;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -11,10 +13,14 @@ class CheckAiModelsCommand extends Command
 {
     protected $signature = 'ai:check-models {--model= : Probe only this allowlisted model id}';
 
-    protected $description = 'Probe each allowlisted + auto-discovered model and report what is actually working';
+    protected $description = 'Send a small request to the AI in use and report what is actually working';
 
-    public function handle(ModelCatalogService $catalog): int
+    public function handle(ModelCatalogService $catalog, AIManager $manager): int
     {
+        if (AiProviders::active() !== AiProviders::OPENCODE) {
+            return $this->checkProvider($manager, AiProviders::active());
+        }
+
         $profiles = config('ai.providers.opencode_go.allowed_models', []);
         $only = $this->option('model');
 
@@ -87,5 +93,28 @@ class CheckAiModelsCommand extends Command
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function checkProvider(AIManager $manager, string $id): int
+    {
+        $name = AiProviders::label($id);
+
+        if (! AiProviders::connected()) {
+            $this->error("No {$name} key is set. Add one in Settings under AI provider.");
+
+            return self::FAILURE;
+        }
+
+        try {
+            $answer = $manager->make($id, forTest: true)->complete('You answer only in JSON.', 'Return exactly this JSON: {"ok": true}');
+        } catch (\RuntimeException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->info("{$name} is working: {$answer->model} answered in {$answer->durationMs} ms.");
+
+        return self::SUCCESS;
     }
 }

@@ -2,32 +2,55 @@
 
 namespace App\Services\AI;
 
+use App\Support\AiProviders;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Resolves the active provider. Falls back to MockProvider when the
- * OpenCode Go key is absent so development never blocks on credentials.
+ * Gives the provider chosen in Settings. Without a key the built-in writer
+ * answers instead, so the app can be tried before one is set up.
  */
 class AIManager
 {
+    private const DRIVERS = [
+        AiProviders::OPENCODE => OpenCodeGoProvider::class,
+        'openai' => OpenAiProvider::class,
+        'gemini' => GeminiProvider::class,
+    ];
+
+    /** Seconds to wait when someone is watching a test. */
+    private const TEST_TIMEOUT = 40;
+
     public function __construct(private readonly PromptRegistry $prompts) {}
 
     public function provider(): AIProvider
     {
-        $default = (string) config('ai.default_provider', 'opencode_go');
+        $id = AiProviders::active();
 
-        if ($default === 'mock') {
+        if (! isset(self::DRIVERS[$id])) {
             return new MockProvider($this->prompts);
         }
 
-        $key = (string) config('ai.providers.opencode_go.api_key');
-
-        if (trim($key) === '') {
-            Log::warning('AI: OPENCODE_GO_API_KEY empty — falling back to MockProvider.');
+        if (AiProviders::key($id) === null) {
+            Log::warning('AI: no '.AiProviders::label($id).' key, so placeholder text is written.');
 
             return new MockProvider($this->prompts);
         }
 
-        return new OpenCodeGoProvider($this->prompts);
+        return $this->make($id);
+    }
+
+    public function make(string $id, ?string $model = null, bool $forTest = false): AIProvider
+    {
+        if ($id === AiProviders::OPENCODE) {
+            if ($forTest) {
+                config(['ai.providers.opencode_go.timeout' => self::TEST_TIMEOUT, 'ai.providers.opencode_go.max_retries' => 1]);
+            }
+
+            return new OpenCodeGoProvider;
+        }
+
+        $driver = self::DRIVERS[$id];
+
+        return $forTest ? new $driver($model, self::TEST_TIMEOUT, attempts: 1) : new $driver($model);
     }
 }

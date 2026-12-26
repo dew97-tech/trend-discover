@@ -19,6 +19,11 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Never the real AI, whatever backend/.env holds. -->
+        <env name="AI_PROVIDER" value="opencode_go"/>
+        <env name="OPENCODE_GO_API_KEY" value=""/>
+        <env name="OPENAI_API_KEY" value=""/>
+        <env name="GEMINI_API_KEY" value=""/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
